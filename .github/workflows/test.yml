@@ -1,0 +1,44 @@
+# 同梱のテストを，macOS と Ubuntu で，古い python3（3.9）と最新の python3 で打つ
+#
+# 打つ命令は，README の「道具を直す」と同じ 1 行である（リポジトリの根で）．
+# 道具を使うのに Node は要らないが，頁の描画のテストは Node が在る時だけ走るので，ここでは Node を入れる
+name: テスト
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: ${{ matrix.os }}・Python ${{ matrix.python }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Python 3.9 は，Ubuntu 26.04 用の物が配られていないので，24.04 で打つ
+          - os: ubuntu-24.04
+            python: "3.9"
+          - os: ubuntu-latest
+            python: "3.x"
+          - os: macos-latest
+            python: "3.9"
+          - os: macos-latest
+            python: "3.x"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "lts/*"
+          package-manager-cache: false
+      # 版を記録に残す．Node が無ければ，ここで止まる（頁の描画のテストを，飛ばしたまま通さない為）
+      - run: python3 --version
+      - run: node --version
+      - run: python3 -m unittest discover -s sfk/tests

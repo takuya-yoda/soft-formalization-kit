@@ -1,0 +1,252 @@
+% モジュール inverted-stability-condition の導出のノート
+% 組み方：lualatex derivation.tex（LuaLaTeX と luatexja が要る）
+\documentclass[a4paper,11pt]{ltjsarticle}
+\usepackage{amsmath,amssymb}
+\allowdisplaybreaks
+
+\title{Kapitza 振り子の倒立が安定になる条件}
+\author{}
+\date{}
+
+\begin{document}
+\maketitle
+
+\section{問題}
+
+振り子の倒立は，重力だけの下では不安定である．
+一方で，Kapitza 振り子では，支点の振動が，遅いモードに効果を残す．
+この効果が倒立を安定にするか，安定にするならどの条件の下でかは，自明でない．
+本ノートでは，遅いモードの有効的な運動方程式を，倒立の周りで線形にして，安定性を調べる．
+この手順で，倒立が安定になる条件と，倒立の周りの微小な運動の角振動数を導く．
+
+出発点を定める．
+モジュール kapitza-pendulum-eom-eff の主張である，遅いモードの有効的な運動方程式を，そのまま用いる．
+\begin{equation}
+  \frac{d^2 \Phi}{d \tau^2} = - \left( k + \frac{\varepsilon^2}{2} \cos \Phi \right) \sin \Phi
+  \label{eq:effective}
+\end{equation}
+ただし，$\Phi$ は，真下から測った振り子の角度の，遅いモードである．
+$\tau$，$k$，$\varepsilon$ は，モジュール kapitza-pendulum-eom が定める無次元量であり，次の通りである．
+\begin{equation}
+  \tau = \omega t, \qquad
+  k = \frac{g}{l \omega^2}, \qquad
+  \varepsilon = \frac{a}{l}
+  \label{eq:dimensionless}
+\end{equation}
+ただし，$t$ は時間，$\omega$ は支点の振動の角振動数，$a$ は支点の振動の振幅，$l$ は振り子の長さ，$g$ は重力加速度である．
+式 \eqref{eq:effective} は，モジュール kapitza-pendulum-eom-eff の 4 つの仮定の下で成り立つ．
+\begin{equation}
+  k \ll 1, \qquad
+  \varepsilon \ll 1, \qquad
+  \lvert \phi \rvert \ll 1, \qquad
+  \left\lvert \frac{d \Phi}{d \tau} \right\rvert \ll 1
+  \label{eq:assumptions}
+\end{equation}
+ただし，$\phi$ は角度の速いモードであり，角度そのものは $\varphi = \Phi + \phi$ である．
+本ノートの結論は，全て，式 \eqref{eq:effective} が成り立つ範囲での物である．
+
+次に，調べる対象を定める．
+式 \eqref{eq:effective} の固定点とは，右辺が 0 になる角度である．
+倒立は
+\begin{equation}
+  \Phi_0 = \pi
+  \label{eq:inverted}
+\end{equation}
+である．
+ただし，$\Phi_0$ は固定点の角度を表す．
+$\sin \pi = 0$ なので，式 \eqref{eq:inverted} は，どの $k$，$\varepsilon$ でも，式 \eqref{eq:effective} の固定点である．
+本ノートでは，この固定点だけを調べる．
+真下などの他の固定点は，扱わない．
+
+最後に，安定性の意味を定める．
+固定点からのずれを，次で定める．
+\begin{equation}
+  x(\tau) = \Phi(\tau) - \Phi_0
+  \label{eq:deviation}
+\end{equation}
+ただし，$x$ は，遅いモードの，固定点からのずれである．
+固定点が安定であるとは，式 \eqref{eq:effective} で $x$ の 1 次までを残した式の全ての解が，$\tau \ge 0$ で有界に留まる事を言う．
+固定点が不安定であるとは，その式に，有界に留まらない解が在る事を言う．
+
+\section{倒立の周りでの線形化}
+
+安定性の定義は，ずれ $x$ の 1 次までを残した式を用いる．
+しかし，式 \eqref{eq:effective} は $\Phi$ の三角関数を含むので，そのままでは $x$ の 1 次の式になっていない．
+そこで，式 \eqref{eq:effective} に $\Phi = \pi + x$ を入れ，右辺を $x$ の 1 次まで展開する．
+展開の目的は，倒立の近くの運動を，解ける線形の式にする事である．
+展開が許されるのは，ずれが十分に小さい間，すなわち $\lvert x \rvert \ll 1$ の間である．
+
+まず，三角関数を書き直す．
+$\sin (\pi + x) = - \sin x$ と $\cos (\pi + x) = - \cos x$ を用い，続いて，$x$ の 1 次までの近似 $\sin x \simeq x$，$\cos x \simeq 1$ を用いる．
+\begin{align}
+  \sin \Phi &= \sin \left( \pi + x \right) = - \sin x \simeq - x
+  \label{eq:sine}\\
+  \cos \Phi &= \cos \left( \pi + x \right) = - \cos x \simeq - 1
+  \label{eq:cosine}
+\end{align}
+次に，式 \eqref{eq:sine} と式 \eqref{eq:cosine} を，式 \eqref{eq:effective} に入れる．
+左辺は，$\pi$ が定数なので，$d^2 x / d \tau^2$ になる．
+\begin{align}
+  \frac{d^2 x}{d \tau^2}
+  &= - \left( k + \frac{\varepsilon^2}{2} \cos \left( \pi + x \right) \right) \sin \left( \pi + x \right) \notag\\
+  &\simeq - \left( k - \frac{\varepsilon^2}{2} \right) \left( - x \right) \notag\\
+  &= - \left( \frac{\varepsilon^2}{2} - k \right) x
+  \label{eq:linearized}
+\end{align}
+式 \eqref{eq:linearized} は，係数が一定の，線形の式である．
+係数 $\varepsilon^2 / 2 - k$ のうち，$\varepsilon^2 / 2$ は支点の振動の寄与，$- k$ は重力の寄与である．
+支点の振動は，ずれを戻す向きに働く．
+これに対して，重力は，ずれを広げる向きに働く．
+
+\section{安定になる条件}
+
+式 \eqref{eq:linearized} の解の形は，係数 $\varepsilon^2 / 2 - k$ の符号で変わる．
+どの符号の時に全ての解が有界に留まるかは，解を書かないと分からない．
+そこで，係数の符号を 3 つの場合に分け，それぞれで一般解を書いて，有界性を調べる．
+
+第 1 の場合は，$\varepsilon^2 > 2 k$ である．
+この時，係数は正なので，式 \eqref{eq:linearized} は調和振動子の式である．
+一般解は次の通りである．
+\begin{equation}
+  x(\tau) = A \cos \left( \sqrt{\frac{\varepsilon^2}{2} - k} \; \tau + \delta \right)
+  \label{eq:oscillation}
+\end{equation}
+ただし，$A \ge 0$ は振幅，$\delta$ は初期位相で，どちらも初期条件で決まる定数である．
+$\lvert x \rvert \le A$ なので，全ての解が有界に留まる．
+したがって，倒立は安定である．
+また，$A \ll 1$ であれば，ずれは小さいままなので，展開の条件 $\lvert x \rvert \ll 1$ は，全ての時刻で保たれる．
+
+第 2 の場合は，$\varepsilon^2 < 2 k$ である．
+この時，係数は負なので，式 \eqref{eq:linearized} の一般解は，指数関数の和である．
+\begin{equation}
+  x(\tau) = c_{+} \exp \left( \sqrt{k - \frac{\varepsilon^2}{2}} \; \tau \right)
+          + c_{-} \exp \left( - \sqrt{k - \frac{\varepsilon^2}{2}} \; \tau \right)
+  \label{eq:growth}
+\end{equation}
+ただし，$c_{+}$ と $c_{-}$ は，初期条件で決まる定数である．
+$c_{+} \ne 0$ の解は，$\tau \to \infty$ で限りなく大きくなる．
+したがって，倒立は不安定である．
+ただし，ずれが大きくなった後は，展開の条件 $\lvert x \rvert \ll 1$ が破れる．
+そのため，式 \eqref{eq:growth} が表すのは，倒立から離れ始める間の運動だけである．
+
+第 3 の場合は，$\varepsilon^2 = 2 k$ である．
+この時，係数は 0 なので，式 \eqref{eq:linearized} は $d^2 x / d \tau^2 = 0$ になる．
+一般解は次の通りである．
+\begin{equation}
+  x(\tau) = c_1 \tau + c_0
+  \label{eq:marginal}
+\end{equation}
+ただし，$c_1$ と $c_0$ は，初期条件で決まる定数である．
+$c_1 \ne 0$ の解は有界に留まらないので，定義の上では，倒立は不安定である．
+ただし，この場合は $x$ の 1 次の項が消えるので，実際の運動は，展開で落とした高次の項が決める．
+したがって，境目の上での運動の様子は，本ノートからは言えない．
+
+3 つの場合をまとめる．
+倒立が安定になるのは，第 1 の場合だけである．
+すなわち，倒立が安定になる条件は，次の通りである．
+\begin{equation}
+  \varepsilon^2 > 2 k
+  \label{eq:condition}
+\end{equation}
+
+\section{支点の角振動数についての条件}
+
+式 \eqref{eq:condition} は，無次元量で書かれている．
+しかし，実際に変えるのは，支点の角振動数 $\omega$ や振幅 $a$ である．
+支点をどれだけ速く振動させればよいかは，元の量で書かないと読み取れない．
+そこで，式 \eqref{eq:dimensionless} を式 \eqref{eq:condition} に入れ，$\omega$ についての条件に書き直す．
+\begin{align}
+  \varepsilon^2 > 2 k
+  &\quad\Leftrightarrow\quad \frac{a^2}{l^2} > \frac{2 g}{l \omega^2} \notag\\
+  &\quad\Leftrightarrow\quad \omega^2 > \frac{2 g l}{a^2} \notag\\
+  &\quad\Leftrightarrow\quad \omega > \frac{\sqrt{2 g l}}{a}
+  \label{eq:condition-omega}
+\end{align}
+2 行目では，両辺に，正の量 $l^2 \omega^2 / a^2$ を掛けた．
+3 行目では，$\omega > 0$ と $a > 0$ を用いて，両辺の平方根を取った．
+式 \eqref{eq:condition-omega} は，支点の振動が十分に速ければ，倒立が安定になる事を表す．
+必要な角振動数は，振幅 $a$ が小さいほど大きい．
+
+\section{倒立の周りの微小な運動}
+
+倒立が安定な時，遅いモードは，倒立の周りで振動する．
+その角振動数は，数値や実験と比べられる量である．
+式 \eqref{eq:oscillation} は，この振動を $\tau$ で表しているので，時間 $t$ についての角振動数は，まだ読み取れない．
+そこで，式 \eqref{eq:oscillation} に $\tau = \omega t$ を入れる．
+\begin{equation}
+  x = A \cos \left( \omega \sqrt{\frac{\varepsilon^2}{2} - k} \; t + \delta \right)
+  \label{eq:oscillation-time}
+\end{equation}
+$t$ の係数が，求める角振動数である．
+\begin{equation}
+  \Omega = \omega \sqrt{\frac{\varepsilon^2}{2} - k}
+  \label{eq:slow-frequency}
+\end{equation}
+ただし，$\Omega$ は，倒立の周りの微小な運動の，時間 $t$ についての角振動数である．
+
+この運動が，式 \eqref{eq:assumptions} の仮定と矛盾しない事を確かめる．
+まず，遅いモードの速度を，式 \eqref{eq:oscillation} から求め，大きさを上から押さえる．
+\begin{align}
+  \left\lvert \frac{d \Phi}{d \tau} \right\rvert
+  &= \left\lvert \frac{d x}{d \tau} \right\rvert \notag\\
+  &= A \sqrt{\frac{\varepsilon^2}{2} - k} \;
+     \left\lvert \sin \left( \sqrt{\frac{\varepsilon^2}{2} - k} \; \tau + \delta \right) \right\rvert \notag\\
+  &\le A \sqrt{\frac{\varepsilon^2}{2} - k} \notag\\
+  &\le \frac{A \, \varepsilon}{\sqrt{2}} \ll 1
+  \label{eq:slow-check}
+\end{align}
+4 行目では，$k \ge 0$ を用いた．
+最後の不等式は，$A \ll 1$ と $\varepsilon \ll 1$ から従う．
+したがって，仮定 $\lvert d \Phi / d \tau \rvert \ll 1$ は，得られた解と矛盾しない．
+次に，速いモードについての仮定 $\lvert \phi \rvert \ll 1$ を見る．
+これは，モジュール kapitza-pendulum-eom-eff の導出のノートが，$\varepsilon \ll 1$ の下で，解と矛盾しない事を確かめている．
+その確かめは $\Phi$ の値に依らないので，倒立の周りでも，そのまま成り立つ．
+
+最後に，角度そのもの $\varphi$ が，倒立 $\varphi = \pi$ の近くに留まる事を確かめる．
+主張は倒立を $\varphi = \pi$ と書くが，ここまでの議論は，遅いモード $\Phi$ についての物だからである．
+同じノートが導いた速いモードの形 $\phi = - \varepsilon \sin \Phi \cos \tau$ に，式 \eqref{eq:sine} を入れる．
+\begin{align}
+  \varphi - \pi
+  &= \Phi - \pi + \phi \notag\\
+  &= x - \varepsilon \sin \Phi \cos \tau \notag\\
+  &\simeq x + \varepsilon \, x \cos \tau \notag\\
+  &= \left( 1 + \varepsilon \cos \tau \right) x
+  \label{eq:full-angle}
+\end{align}
+式 \eqref{eq:full-angle} により，$\lvert \varphi - \pi \rvert \le \left( 1 + \varepsilon \right) \lvert x \rvert$ である．
+したがって，遅いモードのずれ $x$ が有界に留まる時，角度そのものも，倒立の近くに留まる．
+角度そのものの運動は，角振動数 $\Omega$ の遅い振動に，相対的な大きさ $\varepsilon$ の速い振動が重なった物である．
+
+\section{検算}
+
+得た式が，既に知られた場合を再現するかを確かめる．
+検算として，支点の振動が無い極限で，普通の振り子の倒立に戻る事を見る．
+$a \to 0$ では，式 \eqref{eq:dimensionless} により $\varepsilon \to 0$ である．
+この時，$k > 0$ であれば $\varepsilon^2 < 2 k$ なので，第 2 の場合に当たり，倒立は不安定である．
+式 \eqref{eq:growth} の増える解の指数を，時間 $t$ で書く．
+\begin{equation}
+  \sqrt{k - \frac{\varepsilon^2}{2}} \; \tau
+  \;\to\; \sqrt{k} \; \omega t
+  = \sqrt{\frac{g}{l \omega^2}} \; \omega t
+  = \sqrt{\frac{g}{l}} \; t
+  \label{eq:limit}
+\end{equation}
+一方で，支点が動かない振り子の運動方程式 $d^2 \varphi / d t^2 = - (g / l) \sin \varphi$ を，倒立の周りで線形にすると，$d^2 x / d t^2 = (g / l) \, x$ である．
+その増える解の指数は $\sqrt{g / l} \; t$ であり，式 \eqref{eq:limit} と一致する．
+
+\section{結論}
+
+遅いモードの有効的な運動方程式 \eqref{eq:effective} が成り立つ範囲で，次の 2 つを得た．
+倒立は，式 \eqref{eq:condition} の時，すなわち式 \eqref{eq:condition-omega} の時に，安定になる．
+その時，倒立の周りの微小な運動は，式 \eqref{eq:slow-frequency} の角振動数 $\Omega$ の振動である．
+
+結論の強さを述べる．
+第 1 に，この結論は，式 \eqref{eq:effective} の上に立つ．
+式 \eqref{eq:effective} は，式 \eqref{eq:assumptions} の仮定の下での近似である．
+したがって，$k$ や $\varepsilon$ が小さくない時に，条件がどう変わるかは，本ノートからは言えない．
+第 2 に，ここでの安定性は，ずれの 1 次までを残した式についての物である．
+したがって，倒立からどれだけ大きく傾けても戻るかは，本ノートからは言えない．
+第 3 に，平均する前の運動方程式で倒立が安定かどうかは，本ノートでは示していない．
+これは，数値で別に調べる（添付の inverted.py）．
+
+\end{document}

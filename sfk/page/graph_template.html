@@ -1,0 +1,802 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<!-- python3 sfk graph が，この雛形（sfk/page/graph_template.html）にデータを差し込んで，出力先の graph.html を作る．見た目・配置・操作はここが正本．差し込む物は sfk/depgraph.py の冒頭 -->
+<!-- 本文は .md の文字のまま届き，この頁の中で HTML にする（sfk/page/sfk_markdown.js と markdown-it）．数式は KaTeX で組む．道具が，これらを出力先の page/ と vendor/ へ写す．読めない時は，文字のまま出す -->
+<!-- 手で動かした配置は，このブラウザに覚えさせる（下の「配置の記憶」）．覚えていた配置を，今の図のモジュールに当てはめるのは sfk/page/sfk_layout.js -->
+<link rel="stylesheet" href="__KATEX__/katex.min.css">
+<script>
+/* 表示モード．初めはライト．選んだモードはブラウザに保存し，描く前に当てる */
+try { if (localStorage.getItem("depgraph-theme") === "dark") document.documentElement.dataset.theme = "dark"; } catch (e) { /* 保存を読めない時はライト */ }
+</script>
+<style>
+:root {
+  color-scheme: light;
+  --surface: #ffffff;
+  --canvas: #f4f5f7;
+  --grid: #d3d8df;
+  --ink: #1b1f24;
+  --ink-2: #5b636e;
+  --ink-3: #8a919b;
+  --line: #d9dde3;
+  --edge: #9aa3ae;
+  --edge-hi: #374151;
+  --focus: #111827;
+  --hover: #f1f3f5;
+  --pressed: #eef0f3;
+  --soft: #f3f4f6;
+  --link: #1b5fb8;
+  --ring: #ffffff;
+  --ring-2: rgba(0,0,0,.28);
+  --shadow: 15,23,42;
+  --cap: #4b5563;
+  /* 属性の色 --c を混ぜる相手と割合．地・題の帯・枠・詳細の題・主張の題・札の hover */
+  --mix: #ffffff;
+  --p-bg: 9%; --p-hd: 30%; --p-hl: 45%; --p-bd: 55%; --p-h2: 22%; --p-cl: 26%; --p-hv: 18%;
+  --block-w: 240px;
+}
+/* ダークモード．上の帯のボタンで切り替える．属性・確度の色は道具が渡す dark の値（start の前に差し込む） */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --surface: #181b20;
+  --canvas: #0f1114;
+  --grid: #2a2f37;
+  --ink: #e7e9ec;
+  --ink-2: #a9b0ba;
+  --ink-3: #7f8792;
+  --line: #333942;
+  --edge: #6f7884;
+  --edge-hi: #d5d9df;
+  --focus: #f3f4f6;
+  --hover: #252a31;
+  --pressed: #2d333b;
+  --soft: #21252b;
+  --link: #7db4ff;
+  --ring: #181b20;
+  --ring-2: rgba(255,255,255,.38);
+  --shadow: 0,0,0;
+  --cap: #aeb5bf;
+  --mix: #1b1e24;
+  --p-bg: 16%; --p-hd: 40%; --p-hl: 52%; --p-bd: 62%; --p-h2: 30%; --p-cl: 34%; --p-hv: 26%;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  display: grid; grid-template-rows: auto 1fr;
+  font-family: system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", sans-serif;
+  font-size: 14px; line-height: 1.6; color: var(--ink); background: var(--surface);
+}
+button { font: inherit; color: inherit; }
+
+/* ---- 上の帯 ---- */
+#bar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px;
+  padding: 8px 12px; border-bottom: 1px solid var(--line); background: var(--surface);
+}
+/* 属性・確度の組：見出しと，その組のボタンを，1 つの枠で囲む．枠の中に在るボタンが，その見出しの物である．
+   見出しは，地を塗らず，文字を枠と同じ色（--cap）にする */
+.grp { display: flex; align-items: stretch; min-width: 0; border: 1px solid var(--cap); border-radius: 8px; background: var(--soft); overflow: hidden; }
+.grp > .lbl {
+  display: flex; align-items: center; flex: none; padding: 0 2px 0 11px;
+  font-size: 13px; font-weight: 700; letter-spacing: .1em; color: var(--cap);
+}
+.grp > .its { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 6px; min-width: 0; padding: 4px 8px; }
+/* 確度の組の中の仕切り：丸印に出す検証の切り替えと，段のボタンを分ける */
+.grp .sep { align-self: stretch; width: 1px; margin: 0 3px; background: var(--line); }
+.tools { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.spacer { flex: 1; }
+.chip, .btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  border: 1px solid var(--line); background: var(--surface); border-radius: 999px;
+  padding: 3px 10px; font-size: 12.5px; cursor: pointer; line-height: 1.5;
+}
+.btn { border-radius: 6px; }
+.chip:hover, .btn:hover { background: var(--hover); }
+.chip[aria-pressed="true"] { border-color: var(--focus); box-shadow: inset 0 0 0 1px var(--focus); background: var(--pressed); font-weight: 600; }
+.btn[aria-pressed="true"] { border-color: var(--focus); box-shadow: inset 0 0 0 1px var(--focus); background: var(--pressed); font-weight: 600; }
+/* 丸印に出す検証（著者検証／第三者検証）の切り替え．繋がった 2 つのボタン */
+.seg { display: inline-flex; }
+.seg .btn { border-radius: 0; margin-left: -1px; position: relative; }
+.seg .btn:first-child { border-radius: 6px 0 0 6px; margin-left: 0; }
+.seg .btn:last-child { border-radius: 0 6px 6px 0; }
+.seg .btn[aria-pressed="true"] { z-index: 1; }
+.chip .n { color: var(--ink-3); font-weight: 400; }
+.sw { width: 11px; height: 11px; border-radius: 3px; background: var(--c); flex: none; }
+.dot {
+  display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: var(--lv); flex: none; vertical-align: -1px;
+  box-shadow: 0 0 0 1.5px var(--ring), 0 0 0 2.5px var(--ring-2);
+}
+#f-clear[hidden] { display: none; }
+#z-val { min-width: 44px; text-align: center; font-size: 12.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.btn.sq { width: 28px; justify-content: center; padding: 3px 0; font-weight: 700; }
+
+/* ---- 左：詳細，右：パレット ---- */
+#main { display: flex; min-height: 0; min-width: 0; }
+#detail { width: var(--dw, 38%); min-width: 260px; max-width: calc(100% - 300px); overflow: auto; padding: 16px 18px 40px; }
+#split { width: 7px; flex: none; cursor: col-resize; background: var(--line); position: relative; touch-action: none; }
+#split::after { content: ""; position: absolute; inset: 0 2px; background: var(--ink-3); opacity: 0; transition: opacity .12s; }
+#split:hover::after, #split.drag::after { opacity: .7; }
+#stage {
+  flex: 1; min-width: 0; position: relative; overflow: hidden; background-color: var(--canvas);
+  background-image: radial-gradient(var(--grid) 1px, transparent 1.2px);
+  cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none;
+}
+#stage.pan { cursor: grabbing; }
+#world { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+#edges { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: visible; pointer-events: none; }
+#edges path.e { fill: none; stroke: var(--edge); stroke-width: 1.6; transition: opacity .12s; }
+#edges path.e.hi { stroke: var(--edge-hi); stroke-width: 2.2; }
+#edges path.e.dim { opacity: .16; }
+#arr path { fill: var(--edge); }
+#arr-hi path { fill: var(--edge-hi); }
+
+/* ---- モジュール ---- */
+.blk {
+  position: absolute; width: var(--block-w); cursor: pointer;
+  background: color-mix(in srgb, var(--c) var(--p-bg), var(--mix));
+  border: 1px solid color-mix(in srgb, var(--c) var(--p-bd), var(--mix));
+  border-radius: 8px; box-shadow: 0 1px 2px rgba(var(--shadow),.10);
+  transition: opacity .12s, box-shadow .12s;
+}
+.blk .hd {
+  padding: 4px 24px 4px 10px; font-size: 12.5px; font-weight: 700; border-radius: 7px 7px 0 0;
+  background: color-mix(in srgb, var(--c) var(--p-hd), var(--mix)); border-bottom: 1px solid color-mix(in srgb, var(--c) var(--p-hl), var(--mix));
+}
+.blk .bd { padding: 7px 10px 4px; font-size: 13.5px; line-height: 1.5; overflow-wrap: anywhere; }
+.blk .ft { padding: 0 10px 5px; font: 10px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink-3); overflow-wrap: anywhere; text-align: right; }
+.blk .dot { position: absolute; top: -6px; right: -6px; width: 15px; height: 15px; box-shadow: 0 0 0 2px var(--ring), 0 0 0 3px var(--ring-2); }
+.blk:hover { box-shadow: 0 2px 8px rgba(var(--shadow),.20); }
+.blk:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.blk.up { box-shadow: 0 0 0 2px var(--c), 0 2px 6px rgba(var(--shadow),.16); }
+.blk.sel { box-shadow: 0 0 0 3px var(--focus), 0 4px 12px rgba(var(--shadow),.25); }
+.blk.dim { opacity: .24; }
+.blk.moving { cursor: grabbing; box-shadow: 0 6px 18px rgba(var(--shadow),.28); z-index: 5; transition: none; }
+.blk .katex { font-size: 1.02em; }
+
+/* ---- 詳細 ---- */
+#detail h2 { font-size: 18px; line-height: 1.45; margin: 0 0 6px; padding: 8px 12px; border-radius: 8px;
+  background: color-mix(in srgb, var(--c) var(--p-h2), var(--mix)); border-left: 6px solid var(--c); }
+/* 題の下の行：左に丸印と確度，右にモジュール名．幅が足りない時は，モジュール名が次の行の右に回る */
+#detail .meta { display: flex; align-items: center; gap: 4px 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--ink-2); margin: 0 2px 16px; }
+#detail .meta .cf { display: inline-flex; align-items: center; gap: 8px; }
+#detail .meta code { margin-left: auto; text-align: right; overflow-wrap: anywhere; font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink-2); }
+#detail h3 { font-size: 12.5px; margin: 0; letter-spacing: .04em; }
+.flow { display: flex; flex-direction: column; }
+.step { border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+.step > h3 { padding: 5px 12px; border-bottom: 1px solid var(--line); background: var(--soft); border-radius: 7px 7px 0 0; color: var(--ink-2); }
+.step > .body { padding: 8px 14px; }
+.step.deriv { margin: 0 28px; border-style: dashed; }
+.step.deriv > h3 { border-bottom-style: dashed; }
+.step.claim { border: 2px solid var(--c); }
+.step.claim > h3 { background: color-mix(in srgb, var(--c) var(--p-cl), var(--mix)); border-bottom-color: color-mix(in srgb, var(--c) var(--p-hl), var(--mix)); color: var(--ink); border-radius: 6px 6px 0 0; }
+.conn { height: 26px; position: relative; }
+.conn::before { content: ""; position: absolute; left: 50%; top: 0; bottom: 7px; width: 2px; margin-left: -1px; background: var(--ink-3); }
+.conn::after { content: ""; position: absolute; left: 50%; bottom: 1px; margin-left: -6px; border: 6px solid transparent; border-top: 8px solid var(--ink-3); border-bottom: 0; }
+.body > :first-child { margin-top: 0; } .body > :last-child { margin-bottom: 0; }
+.body ul, .body ol { padding-left: 1.3em; margin: .4em 0; }
+.body li { margin: .35em 0; }
+.body p { margin: .5em 0; }
+/* 行頭の $$ の塊は，前後の文と別の段落になる．段落の余白を重ねず，数式の余白（下の span.math.display）だけにして，文の途中に数式が在る時と同じ間隔にする */
+p.math-block { margin: 0; }
+.body img { max-width: 100%; height: auto; background: #fff; border-radius: 4px; }
+.body table { border-collapse: collapse; font-size: 13px; margin: .6em 0; }
+.body th, .body td { border: 1px solid var(--line); padding: 3px 8px; text-align: left; vertical-align: top; }
+.body th { background: var(--soft); font-weight: 600; }
+.body th, .body td:not(:last-child) { white-space: nowrap; }
+.none { color: var(--ink-3); }
+.katex-display, span.math.display { display: block; overflow-x: auto; overflow-y: hidden; padding: 4px 0; margin: .5em 0; }
+span.math.display > .katex-display { margin: 0; padding: 0; }
+/* 幅に収まらない式は横に送る．式番号が式に重ならないよう，式の幅に合わせて右に番号の場所を空ける */
+.katex-display > .katex > .katex-html { width: max-content; min-width: 100%; }
+.katex-display > .katex > .katex-html:has(> .tag) { box-sizing: border-box; padding-right: 2.6em; }
+ul.plist { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; }
+ul.plist li { margin: 0; }
+ul.plist li.txt { padding: 2px 4px 2px 22px; position: relative; color: var(--ink-2); }
+ul.plist li.prose { padding: 2px 4px; }
+ul.plist li.prose > :first-child { margin-top: 0; } ul.plist li.prose > :last-child { margin-bottom: 0; }
+ul.plist li.txt::before { content: ""; position: absolute; left: 8px; top: .8em; width: 5px; height: 5px; border-radius: 50%; background: var(--ink-3); }
+.pref {
+  display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 2px 8px; width: 100%; text-align: left;
+  border: 1px solid color-mix(in srgb, var(--c) var(--p-bd), var(--mix)); background: color-mix(in srgb, var(--c) var(--p-bg), var(--mix));
+  border-radius: 6px; padding: 5px 10px; cursor: pointer;
+}
+.pref:hover { background: color-mix(in srgb, var(--c) var(--p-hv), var(--mix)); }
+.pref .t { font-size: 13.5px; } .pref .t b { font-weight: 700; }
+.pref .nm { grid-column: 2; font: 10.5px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink-3); }
+.pref .dot { grid-row: 1 / span 2; grid-column: 3; }
+.pref.bad { border-style: dashed; cursor: default; }
+.sub { margin-top: 22px; }
+.sub > h3 { color: var(--ink-2); padding-bottom: 4px; border-bottom: 1px solid var(--line); margin-bottom: 8px; display: flex; align-items: center; gap: 8px; }
+ul.ver { list-style: none; padding: 0; margin: 0; }
+ul.ver li { display: flex; align-items: center; gap: 9px; padding: 3px 2px; }
+ul.ver .who { color: var(--ink-2); font-size: 12.5px; }
+/* 検証の行に添えられた日付．在る行にだけ，検証者の後ろに，控えめに出す（検証の印は出さない） */
+ul.ver .date { color: var(--ink-3); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* 検証の印が今の内容と食い違う行．確度に数えていないので，丸印を薄くして，その旨を添える */
+ul.ver li.stale { flex-wrap: wrap; }
+ul.ver li.stale .dot { opacity: .35; }
+ul.ver .chg { font-size: 12px; color: var(--ink-2); border: 1px solid var(--line); border-radius: 999px; padding: 0 8px; }
+.att { margin: 0 0 14px; }
+.att .lab { font-weight: 600; }
+.att a, .refs a { color: var(--link); text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; font-size: 13px; }
+ul.refs { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 12px; }
+.refs .links { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; margin-top: 2px; }
+.refs code { font: 11px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink-3); }
+.att .pv { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.att .pv a { display: block; border: 1px solid var(--line); border-radius: 6px; padding: 4px; background: #fff; max-width: 100%; }
+.att .pv img { display: block; max-width: 100%; max-height: 300px; }
+.guide { color: var(--ink-2); }
+.guide h2 { background: none !important; border: 0 !important; padding: 0 !important; font-size: 16px !important; color: var(--ink); }
+</style>
+</head>
+<body>
+<header id="bar">
+  <div class="grp" id="f-attr" role="group" aria-label="属性でハイライト"><span class="lbl">属性</span><div class="its"></div></div>
+  <div class="grp" id="f-level" role="group" aria-label="確度でハイライト"><span class="lbl">確度</span><div class="its"></div></div>
+  <button class="btn" id="f-clear" hidden>ハイライトを解除</button>
+  <div class="spacer"></div>
+  <div class="tools">
+    <button class="btn" id="theme" aria-pressed="false" title="表示モード（ライト／ダーク）を切り替える">ダーク</button>
+    <button class="btn sq" id="z-out" title="縮小" aria-label="縮小">−</button>
+    <span id="z-val">100%</span>
+    <button class="btn sq" id="z-in" title="拡大" aria-label="拡大">＋</button>
+    <button class="btn" id="z-fit" title="全てのモジュールが収まる倍率にする">全体</button>
+  </div>
+  <button class="btn" id="reset" title="モジュールの位置と倍率を初期配置に戻す">初期配置に戻す</button>
+</header>
+<main id="main">
+  <aside id="detail" aria-live="polite"></aside>
+  <div id="split" role="separator" aria-orientation="vertical" title="ドラッグで幅を変える"></div>
+  <section id="stage" aria-label="依存図のパレット">
+    <div id="world">
+      <svg id="edges" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse" markerUnits="userSpaceOnUse">
+            <path d="M0 0.8 L10 5 L0 9.2 z"/></marker>
+          <marker id="arr-hi" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse" markerUnits="userSpaceOnUse">
+            <path d="M0 0.8 L10 5 L0 9.2 z"/></marker>
+        </defs>
+        <g id="edge-g"></g>
+      </svg>
+      <div id="blocks"></div>
+    </div>
+  </section>
+</main>
+
+<script id="data" type="application/json">/*__DATA__*/</script>
+<script src="__KATEX__/katex.min.js"></script>
+<script src="__MARKDOWN_IT__/markdown-it.umd.min.js"></script>
+<script src="__PAGE__/sfk_markdown.js"></script>
+<script src="__PAGE__/sfk_layout.js"></script>
+<script>
+"use strict";
+const D = JSON.parse(document.getElementById("data").textContent);
+const $ = id => document.getElementById(id);
+const byId = new Map(D.modules.map((b, i) => [b.id, Object.assign(b, { order: i })]));
+const attrIndex = new Map(D.attrs.map((a, i) => [a.name, i]));
+// 色は :root の変数（属性 --a<番号>，確度 --l<段>，無い属性 --ax）で引く．表示モードを変えると変数の値だけが変わる
+const attrColor = name => attrIndex.has(name) ? `var(--a${attrIndex.get(name)})` : "var(--ax)";
+(function themeVars() {
+  const vars = k => D.attrs.map((a, i) => `--a${i}:${a[k] || a.color};`).join("") + D.levels.map(l => `--l${l.level}:${l[k] || l.color};`).join("");
+  const st = document.createElement("style");
+  st.textContent = `:root{${vars("color")}--ax:#9ca3af;}:root[data-theme="dark"]{${vars("dark")}--ax:#8b93a0;}`;
+  document.head.append(st);
+})();
+const levelOf = n => D.levels.find(l => l.level === n) || D.levels[0];
+// 丸印に出す確度：上の帯で選んだ検証（著者検証／第三者検証）の物
+const lv = b => b.levels[state.vkind];
+const vkName = () => D.vkinds.find(k => k.key === state.vkind).name;
+const ins = new Map(D.modules.map(b => [b.id, []])), outs = new Map(D.modules.map(b => [b.id, []]));
+for (const [s, t] of D.edges) { ins.get(t).push(s); outs.get(s).push(t); }
+
+const W = 232, GAP_X = 30, GAP_Y = 72, PAD = 36, Z_MIN = 0.2, Z_MAX = 3;
+const state = { pos: {}, init: {}, via: [], h: {}, view: { tx: 0, ty: 0, s: 1 }, sel: null, fAttr: new Set(), fLevel: new Set(), vkind: D.vkinds[0].key };
+const stage = $("stage"), world = $("world"), blocksEl = $("blocks"), edgeG = $("edge-g"), detail = $("detail");
+const blkEl = new Map(), edgeEl = [];
+document.documentElement.style.setProperty("--block-w", W + "px");
+
+function el(tag, cls, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+function renderMath(root) {
+  if (!window.katex) return;
+  root.querySelectorAll("span.math").forEach(m => {
+    if (m.dataset.done) return;
+    try { katex.render(m.textContent, m, { displayMode: m.classList.contains("display"), throwOnError: false, macros: Object.assign({}, D.macros) }); m.dataset.done = "1"; } catch (e) { /* TeX のまま残す */ }
+  });
+}
+// 本文は .md の文字のまま届く．ここで HTML にする（sfk_markdown.js）．読めない時は，文字のまま出す
+function md(text, opts) { return window.sfkMarkdown ? sfkMarkdown.render(text, opts) : esc(text); }
+// 要約は，図・前提の札・詳細の題に出るので，先に HTML にしておく
+for (const b of D.modules) b.summary = md(b.summary, { inline: true, images: b.images });
+function dot(level, tag) { const l = levelOf(level); return `<${tag || "span"} class="dot" style="--lv:var(--l${l.level})" title="確度：${esc(l.name)}"></${tag || "span"}>`; }
+
+// 上流：前提を辿って着く全てのモジュール
+function upstream(id) {
+  const seen = new Set(), todo = [id];
+  while (todo.length) for (const p of ins.get(todo.pop())) if (!seen.has(p)) { seen.add(p); todo.push(p); }
+  return seen;
+}
+
+/* ---------- 上の帯：ハイライトの部品 ---------- */
+function buildBar() {
+  // 組のボタンは，見出しの隣の入れ物（.its）に並べる
+  const attrBox = $("f-attr").querySelector(".its"), levelBox = $("f-level").querySelector(".its");
+  for (const a of D.attrs) {
+    const n = D.modules.filter(b => b.attr === a.name).length;
+    const c = el("button", "chip", `<span class="sw" style="--c:${attrColor(a.name)}"></span>${esc(a.name)}<span class="n">${n}</span>`);
+    c.setAttribute("aria-pressed", "false");
+    c.onclick = () => toggle(state.fAttr, a.name, c);
+    attrBox.append(c);
+  }
+  const seg = el("span", "seg");
+  seg.setAttribute("role", "group"); seg.setAttribute("aria-label", "丸印に出す検証");
+  for (const k of D.vkinds) {
+    const b = el("button", "btn", esc(k.name));
+    b.dataset.vk = k.key; b.title = `丸印の色を「${k.name}」の確度にする`;
+    b.onclick = () => setVkind(k.key);
+    seg.append(b);
+  }
+  levelBox.append(seg, el("span", "sep"));
+  for (const l of D.levels) {
+    const c = el("button", "chip", `${dot(l.level)}${esc(l.name)}<span class="n"></span>`);
+    c.dataset.level = l.level;
+    c.setAttribute("aria-pressed", "false");
+    c.onclick = () => toggle(state.fLevel, l.level, c);
+    levelBox.append(c);
+  }
+  $("f-clear").onclick = () => {
+    state.fAttr.clear(); state.fLevel.clear();
+    document.querySelectorAll("#bar .chip").forEach(c => c.setAttribute("aria-pressed", "false"));
+    paint();
+  };
+  const th = $("theme"), root = document.documentElement;
+  const setTheme = dark => {
+    dark ? root.dataset.theme = "dark" : delete root.dataset.theme;
+    th.setAttribute("aria-pressed", String(dark));
+    try { localStorage.setItem("depgraph-theme", dark ? "dark" : "light"); } catch (e) { /* 保存できない時は，このページの間だけ効く */ }
+  };
+  th.setAttribute("aria-pressed", String(root.dataset.theme === "dark"));
+  th.onclick = () => setTheme(root.dataset.theme !== "dark");
+  $("z-in").onclick = () => zoomBy(1.25);
+  $("z-out").onclick = () => zoomBy(1 / 1.25);
+  $("z-fit").onclick = fit;
+  $("reset").onclick = toggleLayout;
+}
+// 丸印に出す検証を切り替える．選んだ物はブラウザに保存する
+function setVkind(key) {
+  state.vkind = key;
+  try { localStorage.setItem("depgraph-vkind", key); } catch (e) { /* 保存できない時は，このページの間だけ効く */ }
+  syncVkind(); paint(); showDetail(true);
+}
+function syncVkind() {
+  document.querySelectorAll("#f-level .seg .btn").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.vk === state.vkind)));
+  document.querySelectorAll("#f-level .chip").forEach(c => { c.querySelector(".n").textContent = D.modules.filter(b => lv(b) === +c.dataset.level).length; });
+  for (const [id, e] of blkEl) e.querySelector(".dot").outerHTML = dot(lv(byId.get(id)));
+}
+function toggle(set, key, chip) {
+  set.has(key) ? set.delete(key) : set.add(key);
+  chip.setAttribute("aria-pressed", String(set.has(key)));
+  paint();
+}
+
+/* ---------- パレット：モジュールと線 ---------- */
+function buildBlocks() {
+  for (const b of D.modules) {
+    const e = el("div", "blk");
+    e.dataset.id = b.id; e.tabIndex = 0; e.style.setProperty("--c", attrColor(b.attr));
+    e.setAttribute("role", "button");
+    e.innerHTML = `<div class="hd">${esc(b.attr)}：</div><div class="bd">${b.summary}</div><div class="ft">${esc(b.id)}</div>${dot(lv(b))}`;
+    e.addEventListener("keydown", ev => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); select(b.id); } });
+    blocksEl.append(e); blkEl.set(b.id, e);
+  }
+  const NS = "http://www.w3.org/2000/svg";
+  for (const [s, t] of D.edges) {
+    const p = document.createElementNS(NS, "path");
+    p.setAttribute("class", "e"); edgeG.append(p); edgeEl.push({ s, t, p });
+  }
+  renderMath(blocksEl);
+}
+
+// 初期配置：段＝前提からの最長経路．段の中は線の交差が減る順（同点は属性の順）．矢印は下向き
+function computeLayout() {
+  const ids = D.modules.map(b => b.id), layer = {}, busy = new Set();
+  const lay = id => {
+    if (layer[id] != null) return layer[id];
+    if (busy.has(id)) return 0;
+    busy.add(id);
+    let l = 0; for (const p of ins.get(id)) l = Math.max(l, lay(p) + 1);
+    busy.delete(id); return layer[id] = l;
+  };
+  ids.forEach(lay);
+  const L = Array.from({ length: Math.max(-1, ...ids.map(id => layer[id])) + 1 }, () => []);
+  ids.forEach(id => L[layer[id]].push(id));
+  // 段をまたぐ線は，途中の段に幅の狭い仮の点を置いて，線が通る場所を空ける
+  const up = new Map(ids.map(id => [id, []])), dn = new Map(ids.map(id => [id, []])), dummy = new Map();
+  const link = (a, b) => { dn.get(a).push(b); up.get(b).push(a); };
+  const chain = D.edges.map(() => []);
+  D.edges.forEach(([s, t], i) => {
+    let prev = s;
+    for (let l = layer[s] + 1; l < layer[t]; l++) {
+      const v = "~" + dummy.size; dummy.set(v, dummy.size); up.set(v, []); dn.set(v, []); L[l].push(v);
+      chain[i].push(v); link(prev, v); prev = v;
+    }
+    link(prev, t);
+  });
+  const aIdx = id => { if (dummy.has(id)) return 50; const i = attrIndex.get(byId.get(id).attr); return i == null ? 40 : i; };
+  const ord = id => dummy.has(id) ? 1e4 + dummy.get(id) : byId.get(id).order;
+  const tie = (p, q) => aIdx(p) - aIdx(q) || ord(p) - ord(q);
+  L.forEach(a => a.sort(tie));
+  const cpos = () => { const m = {}; L.forEach(a => a.forEach((id, i) => m[id] = i - (a.length - 1) / 2)); return m; };
+  for (let it = 0; it < 24; it++) {
+    const down = it % 2 === 0;
+    for (let k = 0; k < L.length; k++) {
+      const li = down ? k : L.length - 1 - k, m = cpos();
+      const bc = id => { const ns = down ? up.get(id) : dn.get(id); return ns.length ? ns.reduce((a, n) => a + m[n], 0) / ns.length : m[id]; };
+      const key = {}; L[li].forEach(id => key[id] = bc(id));
+      L[li].sort((p, q) => key[p] - key[q] || tie(p, q));
+    }
+  }
+  // 横の位置（中心）：隣との間隔を保ったまま，繋がる相手の平均へ寄せる
+  const w = id => dummy.has(id) ? 14 : W;
+  const sep = (a, b) => (w(a) + w(b)) / 2 + (dummy.has(a) && dummy.has(b) ? 14 : dummy.has(a) || dummy.has(b) ? 30 : GAP_X);
+  const x = {};
+  for (const row of L) {
+    let c = 0; row.forEach((id, i) => { if (i) c += sep(row[i - 1], id); x[id] = c; });
+    row.forEach(id => x[id] -= c / 2);
+  }
+  for (let it = 0; it < 60; it++) {
+    for (let k = 0; k < L.length; k++) {
+      const li = it % 2 === 0 ? k : L.length - 1 - k, row = L[li];
+      const want = row.map(id => {
+        const ns = it < 8 ? (it % 2 === 0 ? up.get(id) : dn.get(id)) : up.get(id).concat(dn.get(id));
+        return ns.length ? ns.reduce((a, n) => a + x[n], 0) / ns.length : x[id];
+      });
+      const f = [], g = [];
+      row.forEach((id, i) => f[i] = i ? Math.max(want[i], f[i - 1] + sep(row[i - 1], id)) : want[i]);
+      for (let i = row.length - 1; i >= 0; i--) g[i] = i < row.length - 1 ? Math.min(want[i], g[i + 1] - sep(row[i], row[i + 1])) : want[i];
+      row.forEach((id, i) => x[id] = (f[i] + g[i]) / 2);
+    }
+  }
+  const minX = Math.min(...ids.map(id => x[id]));
+  let y = 0; const pos = {}, mid = {};
+  for (const row of L) {
+    const real = row.filter(id => !dummy.has(id)), rowH = Math.max(0, ...real.map(id => state.h[id]));
+    real.forEach(id => pos[id] = { x: Math.round(x[id] - minX), y });
+    row.filter(id => dummy.has(id)).forEach(id => mid[id] = { x: Math.round(x[id] - minX + W / 2), y: y + rowH / 2 });
+    y += rowH + GAP_Y;
+  }
+  return { pos, via: chain.map(c => c.map(id => mid[id])) };
+}
+
+function place() {
+  for (const [id, e] of blkEl) { const p = state.pos[id]; e.style.left = p.x + "px"; e.style.top = p.y + "px"; }
+  drawEdges();
+}
+// 線：前提のモジュールの下の辺（出力）から，使うモジュールの上の辺（入力）へ．口は相手の横の位置の順に並べる．
+// 段をまたぐ線は，初期配置で空けた通り道（via）を通す．端のモジュールを動かすほど，通り道の曲がりを弱めて真っ直ぐに近付ける
+function drawEdges() {
+  const cx = id => state.pos[id].x + W / 2;
+  const A = (id, P) => ({ x: P[id].x + W / 2, y: P[id].y + state.h[id] }), B = (id, P) => ({ x: P[id].x + W / 2, y: P[id].y });
+  const fades = [];
+  const mids = edgeEl.map(({ s, t }, i) => {
+    const via = state.via[i] || [];
+    if (!via.length) return [];
+    const a0 = A(s, state.init), b0 = B(t, state.init), a = A(s, state.pos), b = B(t, state.pos);
+    const fade = fades[i] = Math.max(0, 1 - Math.max(Math.hypot(a.x - a0.x, a.y - a0.y), Math.hypot(b.x - b0.x, b.y - b0.y)) / 260);
+    return via.map(w => {
+      const u = (w.y - a0.y) / ((b0.y - a0.y) || 1);
+      return { x: a.x + (b.x - a.x) * u + (w.x - (a0.x + (b0.x - a0.x) * u)) * fade, y: a.y + (b.y - a.y) * u };
+    });
+  });
+  const outKey = i => mids[i].length ? mids[i][0].x : cx(edgeEl[i].t);
+  const inKey = i => mids[i].length ? mids[i][mids[i].length - 1].x : cx(edgeEl[i].s);
+  const port = (id, i, isOut) => {
+    const list = edgeEl.map((_, j) => j).filter(j => (isOut ? edgeEl[j].s : edgeEl[j].t) === id)
+      .sort((p, q) => (isOut ? outKey(p) - outKey(q) : inKey(p) - inKey(q)) || p - q);
+    const k = list.length, gap = Math.min(34, (W * 0.72) / k);
+    return cx(id) + (list.indexOf(i) - (k - 1) / 2) * gap;
+  };
+  const r = v => Math.round(v * 10) / 10;
+  edgeEl.forEach(({ s, t, p }, i) => {
+    const pts = [{ x: port(s, i, true), y: state.pos[s].y + state.h[s] + 1 }, ...mids[i], { x: port(t, i, false), y: state.pos[t].y - 2 }];
+    const n = pts.length - 1;
+    const dEnd = (a, b) => 3 * Math.max(34, Math.min(130, Math.abs(b.y - a.y) * 0.5));
+    const tan = j => j === 0 ? { x: 0, y: dEnd(pts[0], pts[1]) } : j === n ? { x: 0, y: dEnd(pts[n - 1], pts[n]) }
+      : { x: (pts[j + 1].x - pts[j - 1].x) / 2 * (1 - fades[i]), y: (pts[j + 1].y - pts[j - 1].y) / 2 };  // 通り道では真下へ抜ける
+    let d = `M${r(pts[0].x)} ${r(pts[0].y)}`;
+    for (let j = 0; j < n; j++) {
+      const m0 = tan(j), m1 = tan(j + 1);
+      d += ` C${r(pts[j].x + m0.x / 3)} ${r(pts[j].y + m0.y / 3)} ${r(pts[j + 1].x - m1.x / 3)} ${r(pts[j + 1].y - m1.y / 3)} ${r(pts[j + 1].x)} ${r(pts[j + 1].y)}`;
+    }
+    p.setAttribute("d", d);
+  });
+}
+
+// ハイライト：選んだモジュールとその上流，上の帯で指定した属性・確度．外れた物を薄くする
+function paint() {
+  const up = state.sel ? upstream(state.sel) : null;
+  const filtered = state.fAttr.size > 0 || state.fLevel.size > 0;
+  const dim = {};
+  for (const b of D.modules) {
+    const pass = (!state.fAttr.size || state.fAttr.has(b.attr)) && (!state.fLevel.size || state.fLevel.has(lv(b)));
+    const inSel = !up || b.id === state.sel || up.has(b.id);
+    dim[b.id] = b.id !== state.sel && (!pass || !inSel);
+    const e = blkEl.get(b.id);
+    e.classList.toggle("dim", dim[b.id]);
+    e.classList.toggle("sel", b.id === state.sel);
+    e.classList.toggle("up", !!up && up.has(b.id));
+    e.setAttribute("aria-pressed", String(b.id === state.sel));
+  }
+  for (const { s, t, p } of edgeEl) {
+    const hi = !!up && (t === state.sel || up.has(t)) && up.has(s) && !dim[s] && !dim[t];
+    p.classList.toggle("hi", hi);
+    p.classList.toggle("dim", up ? !hi : (dim[s] || dim[t]));
+    p.setAttribute("marker-end", hi ? "url(#arr-hi)" : "url(#arr)");
+    if (hi) edgeG.append(p);
+  }
+  $("f-clear").hidden = !filtered;
+}
+
+/* ---------- 視点：拡大縮小と移動 ---------- */
+function applyView(fitted) {
+  const v = state.view;
+  world.style.transform = `translate(${v.tx}px,${v.ty}px) scale(${v.s})`;
+  const g = 24 * v.s;
+  stage.style.backgroundSize = `${g}px ${g}px`;
+  stage.style.backgroundPosition = `${v.tx}px ${v.ty}px`;
+  $("z-val").textContent = Math.round(v.s * 100) + "%";
+  // 倍率と視点を，今出している配置の物として覚える．初期配置で「全体」の倍率のままの時は覚えず，次に開いた時も，窓に合わせ直す
+  if (mem.shown === "custom") mem.view = { tx: v.tx, ty: v.ty, s: v.s };
+  else mem.iview = fitted ? null : { tx: v.tx, ty: v.ty, s: v.s };
+  saveSoon();
+}
+function zoomAt(f, px, py) {
+  const v = state.view, s = Math.max(Z_MIN, Math.min(Z_MAX, v.s * f));
+  v.tx = px - (px - v.tx) * (s / v.s); v.ty = py - (py - v.ty) * (s / v.s); v.s = s;
+  applyView();
+}
+function zoomBy(f) { zoomAt(f, stage.clientWidth / 2, stage.clientHeight / 2); }
+function bbox() {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const b of D.modules) {
+    const p = state.pos[b.id];
+    x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x + W); y1 = Math.max(y1, p.y + state.h[b.id]);
+  }
+  return { x0, y0, w: x1 - x0, h: y1 - y0 };
+}
+function fit() {
+  if (!D.modules.length) return;
+  const b = bbox(), vw = stage.clientWidth, vh = stage.clientHeight;
+  const s = Math.max(Z_MIN, Math.min(1, (vw - 2 * PAD) / b.w, (vh - 2 * PAD) / b.h));
+  state.view = { s, tx: (vw - b.w * s) / 2 - b.x0 * s, ty: Math.max(PAD * s, (vh - b.h * s) / 2) - b.y0 * s };
+  applyView(true);
+}
+function reveal(id) {
+  const v = state.view, p = state.pos[id], vw = stage.clientWidth, vh = stage.clientHeight;
+  const x = p.x * v.s + v.tx, y = p.y * v.s + v.ty, w = W * v.s, h = state.h[id] * v.s;
+  if (x >= 0 && y >= 0 && x + w <= vw && y + h <= vh) return;
+  v.tx += vw / 2 - (x + w / 2); v.ty += vh / 2 - (y + h / 2);
+  applyView();
+}
+
+function bindStage() {
+  let drag = null;
+  stage.addEventListener("pointerdown", ev => {
+    if (ev.button !== 0) return;
+    const b = ev.target.closest(".blk");
+    drag = { id: b ? b.dataset.id : null, x: ev.clientX, y: ev.clientY, moved: false,
+             ox: b ? state.pos[b.dataset.id].x : state.view.tx, oy: b ? state.pos[b.dataset.id].y : state.view.ty };
+    stage.setPointerCapture(ev.pointerId);
+  });
+  stage.addEventListener("pointermove", ev => {
+    if (!drag) return;
+    const dx = ev.clientX - drag.x, dy = ev.clientY - drag.y;
+    if (!drag.moved && Math.hypot(dx, dy) < 4) return;
+    drag.moved = true;
+    if (drag.id) {
+      blkEl.get(drag.id).classList.add("moving");
+      state.pos[drag.id] = { x: drag.ox + dx / state.view.s, y: drag.oy + dy / state.view.s };
+      place();
+    } else {
+      stage.classList.add("pan");
+      state.view.tx = drag.ox + dx; state.view.ty = drag.oy + dy; applyView();
+    }
+  });
+  const end = ev => {
+    if (!drag) return;
+    const d = drag; drag = null;
+    stage.classList.remove("pan");
+    if (d.id) blkEl.get(d.id).classList.remove("moving");
+    if (d.id && d.moved) remember();
+    if (ev.type === "pointerup" && !d.moved) select(d.id);
+  };
+  stage.addEventListener("pointerup", end);
+  stage.addEventListener("pointercancel", end);
+  stage.addEventListener("wheel", ev => {
+    ev.preventDefault();
+    if (ev.ctrlKey || ev.metaKey) {
+      const r = stage.getBoundingClientRect();
+      zoomAt(Math.exp(-ev.deltaY * 0.01), ev.clientX - r.left, ev.clientY - r.top);
+    } else { state.view.tx -= ev.deltaX; state.view.ty -= ev.deltaY; applyView(); }
+  }, { passive: false });
+  document.addEventListener("keydown", ev => { if (ev.key === "Escape") select(null); });
+}
+function bindSplit() {
+  const sp = $("split"), main = $("main");
+  let on = false;
+  sp.addEventListener("pointerdown", ev => { on = true; sp.classList.add("drag"); sp.setPointerCapture(ev.pointerId); ev.preventDefault(); });
+  sp.addEventListener("pointermove", ev => {
+    if (!on) return;
+    const r = main.getBoundingClientRect();
+    detail.style.setProperty("--dw", Math.max(260, Math.min(r.width - 300, ev.clientX - r.left)) + "px");
+  });
+  const end = () => { on = false; sp.classList.remove("drag"); };
+  sp.addEventListener("pointerup", end); sp.addEventListener("pointercancel", end);
+}
+
+/* ---------- 配置の記憶 ---------- */
+// 手で動かした配置を，このブラウザに覚えさせる（localStorage．頁の場所ごと）．頁を作り直しても残る．
+// 覚えるのは 1 つだけで，モジュールを動かす度に，今の配置で上書きする
+//   pos    モジュール名 → 位置．図から消えたモジュールの位置も残す（戻って来た時に，元の所へ置く為）
+//   view   覚えた配置の倍率と視点．iview は，初期配置を出している間の物（「全体」の倍率のままなら null）
+//   shown  今どちらを出しているか："custom"（覚えた配置）か "init"（初期配置）
+// 選んでいるモジュールと詳細の送り位置は，このタブの間だけ覚える（sessionStorage）．再読み込みで同じ画面に戻る
+const MEM_KEY = "depgraph-layout:" + location.pathname, TAB_KEY = "depgraph-tab:" + location.pathname;
+const mem = { pos: {}, view: null, iview: null, shown: "init" };
+const clone = o => JSON.parse(JSON.stringify(o));
+const okPos = p => !!p && Number.isFinite(p.x) && Number.isFinite(p.y);
+const okView = v => !!v && [v.tx, v.ty, v.s].every(Number.isFinite) && v.s >= Z_MIN && v.s <= Z_MAX;
+const hasMem = () => D.modules.some(b => okPos(mem.pos[b.id]));
+function loadMem() {
+  try {
+    const m = JSON.parse(localStorage.getItem(MEM_KEY));
+    if (!m || typeof m !== "object") return;
+    if (m.pos && typeof m.pos === "object") mem.pos = m.pos;
+    mem.view = okView(m.view) ? m.view : null;
+    mem.iview = okView(m.iview) ? m.iview : null;
+    mem.shown = m.shown === "custom" ? "custom" : "init";
+  } catch (e) { /* 保存を読めない時は，記憶が無い物として始める */ }
+}
+let memTimer = 0;
+function saveMem() {
+  clearTimeout(memTimer); memTimer = 0;
+  try { localStorage.setItem(MEM_KEY, JSON.stringify(mem)); } catch (e) { /* 保存できない時は，このページの間だけ効く */ }
+}
+function saveSoon() { if (!memTimer) memTimer = setTimeout(saveMem, 250); }
+// 今の配置を，覚えた配置にする
+function storePos() {
+  for (const b of D.modules) { const p = state.pos[b.id]; mem.pos[b.id] = { x: Math.round(p.x), y: Math.round(p.y) }; }
+}
+function remember() {
+  storePos();
+  mem.shown = "custom"; mem.view = clone(state.view); mem.iview = null;
+  saveMem(); syncReset();
+}
+// 覚えた配置を，今の図のモジュールに当てはめる（sfk_layout.js）．読めない時は，覚えていたモジュールだけを戻す
+function remembered() {
+  if (window.sfkLayout) return sfkLayout.merge({ ids: D.modules.map(b => b.id), init: state.init, saved: mem.pos, edges: D.edges, heights: state.h, width: W });
+  const pos = clone(state.init);
+  for (const b of D.modules) if (okPos(mem.pos[b.id])) pos[b.id] = { x: mem.pos[b.id].x, y: mem.pos[b.id].y };
+  return pos;
+}
+// 覚えた倍率と視点に戻す．覚えていない時と，箱が 1 つも画面に入らない時は，全体が収まる倍率にする
+function restoreView(v) {
+  if (okView(v)) {
+    state.view = { tx: v.tx, ty: v.ty, s: v.s };
+    const vw = stage.clientWidth, vh = stage.clientHeight;
+    const seen = D.modules.some(b => {
+      const p = state.pos[b.id], x = p.x * v.s + v.tx, y = p.y * v.s + v.ty;
+      return x < vw && y < vh && x + W * v.s > 0 && y + state.h[b.id] * v.s > 0;
+    });
+    if (seen) return applyView();
+  }
+  fit();
+}
+// 右上のボタン：覚えた配置を出している時は初期配置へ，初期配置を出していて記憶が在る時は覚えた配置へ
+function toggleLayout() {
+  if (mem.shown !== "custom" && hasMem()) {
+    mem.shown = "custom";
+    state.pos = remembered(); storePos();
+    place(); restoreView(mem.view);
+  } else {
+    mem.shown = "init";
+    state.pos = clone(state.init);
+    place(); fit();
+  }
+  saveMem(); syncReset();
+}
+function syncReset() {
+  const back = mem.shown !== "custom" && hasMem(), r = $("reset");
+  r.textContent = back ? "前の配置に戻す" : "初期配置に戻す";
+  r.title = back ? "初期配置に戻す前の，モジュールの位置と倍率に戻す" : "モジュールの位置と倍率を初期配置に戻す";
+}
+let tabTimer = 0;
+function saveTab() {
+  clearTimeout(tabTimer); tabTimer = 0;
+  try { sessionStorage.setItem(TAB_KEY, JSON.stringify({ sel: state.sel, top: detail.scrollTop })); } catch (e) { /* 保存できない時は，戻さない */ }
+}
+function restoreTab() {
+  let t = null;
+  try { t = JSON.parse(sessionStorage.getItem(TAB_KEY)); } catch (e) { /* 保存を読めない時は，何も選ばない */ }
+  if (t && byId.has(t.sel)) { select(t.sel); detail.scrollTop = +t.top || 0; }
+  detail.addEventListener("scroll", () => { if (!tabTimer) tabTimer = setTimeout(saveTab, 250); });
+}
+window.addEventListener("pagehide", () => { if (memTimer) saveMem(); if (tabTimer) saveTab(); });
+
+/* ---------- 詳細 ---------- */
+function select(id) {
+  state.sel = id;
+  paint();
+  showDetail();
+  saveTab();
+}
+function showDetail(keep) {
+  const b = state.sel && byId.get(state.sel), top = keep ? detail.scrollTop : 0;
+  if (!b) { detail.innerHTML = guideHtml(); detail.scrollTop = top; return; }
+  const c = attrColor(b.attr);
+  const premises = b.premises.length ? `<ul class="plist">` + b.premises.map(p => {
+    if (p.text != null) return p.block ? `<li class="prose body">${md(p.text, { images: b.images })}</li>` : `<li class="txt">${md(p.text, { inline: true, images: b.images })}</li>`;
+    const r = byId.get(p.ref);
+    if (!r || p.missing) return `<li><div class="pref bad" style="--c:var(--ax)"><span class="sw"></span><span class="t">モジュールが無い</span><span class="nm">${esc(p.ref)}</span></div></li>`;
+    return `<li><button class="pref" data-go="${esc(r.id)}" style="--c:${attrColor(r.attr)}" title="このモジュールを選ぶ"><span class="sw"></span><span class="t"><b>${esc(r.attr)}：</b>${r.summary}</span>${dot(lv(r))}<span class="nm">${esc(r.id)}</span></button></li>`;
+  }).join("") + `</ul>` : `<span class="none">なし</span>`;
+  const ver = D.vkinds.map(k => {
+    const rows = b.verification[k.key].length
+      ? b.verification[k.key].map(v => `<li${v.stale ? ` class="stale"` : ""}>${dot(v.level)}<span>${esc(v.method)}</span><span class="who">${esc(v.who)}</span>${v.date ? `<span class="date">${esc(v.date)}</span>` : ""}${v.stale ? `<span class="chg">検証の後に内容が変わった</span>` : ""}</li>`).join("")
+      : `<li>${dot(0)}<span>${esc(levelOf(0).name)}</span></li>`;
+    return `<section class="sub"><h3>${esc(k.name)}</h3><ul class="ver">${rows}</ul></section>`;
+  }).join("");
+  const att = b.attachments.length ? b.attachments.map(a => {
+    const pv = a.images.map(f => `<a href="${f.href}" target="_blank" rel="noopener" title="${esc(f.name)} を開く"><img src="${f.href}" alt="${esc(f.name)}" loading="lazy"></a>`).join("");
+    return `<div class="att"><div class="lab">${md(a.text, { inline: true, files: a.files })}</div>${pv ? `<div class="pv">${pv}</div>` : ""}</div>`;
+  }).join("") : `<span class="none">なし</span>`;
+  const refs = b.refs.length ? `<ul class="refs">` + b.refs.map(r => {
+    const links = r.links.map(l => `<a href="${esc(l.href)}" target="_blank" rel="noopener">${esc(l.name)}</a>`).join("");
+    return `<li><div class="cite">${r.missing ? `<span class="none">文献の一覧（.bib）に無い</span>` : r.html}</div><div class="links"><code>${esc(r.cite)}</code>${links}</div></li>`;
+  }).join("") + `</ul>` : `<span class="none">なし</span>`;
+  detail.innerHTML = `
+    <div style="--c:${c}">
+      <h2>${esc(b.attr)}：${b.summary}</h2>
+      <div class="meta"><span class="cf">${dot(lv(b))}<span>確度（${esc(vkName())}）：${esc(levelOf(lv(b)).name)}</span></span><code>${esc(b.id)}</code></div>
+      <div class="flow">
+        <section class="step"><h3>前提</h3><div class="body">${premises}</div></section>
+        <div class="conn" aria-hidden="true"></div>
+        <section class="step deriv"><h3>導出</h3><div class="body">${b.derivation ? md(b.derivation, { images: b.images }) : `<span class="none">なし</span>`}</div></section>
+        <div class="conn" aria-hidden="true"></div>
+        <section class="step claim"><h3>主張</h3><div class="body">${b.claim ? md(b.claim, { images: b.images }) : `<span class="none">なし</span>`}</div></section>
+      </div>
+      ${ver}
+      <section class="sub"><h3>添付</h3>${att}</section>
+      <section class="sub"><h3>文献</h3>${refs}</section>
+    </div>`;
+  detail.querySelectorAll("[data-go]").forEach(e => e.onclick = () => { select(e.dataset.go); reveal(e.dataset.go); });
+  renderMath(detail);
+  detail.scrollTop = top;
+}
+function guideHtml() {
+  return `<div class="guide">
+    <h2>モジュールを選ぶと，ここに詳細が出ます</h2>
+    <p>1 モジュール = 前提から導出を経て主張を出す塊</p></div>`;
+}
+
+/* ---------- 始める ---------- */
+function start() {
+  for (const [id, e] of blkEl) state.h[id] = e.offsetHeight;
+  const lay = computeLayout();
+  state.init = lay.pos; state.via = lay.via;
+  // 最後に見ていた方を出す：覚えた配置か，初期配置
+  if (mem.shown === "custom" && hasMem()) { state.pos = remembered(); storePos(); }
+  else { mem.shown = "init"; state.pos = clone(state.init); }
+  place(); restoreView(mem.shown === "custom" ? mem.view : mem.iview); syncReset(); paint();
+  restoreTab();
+}
+try { const k = localStorage.getItem("depgraph-vkind"); if (D.vkinds.some(v => v.key === k)) state.vkind = k; } catch (e) { /* 保存を読めない時は 1 つ目 */ }
+loadMem();
+buildBar(); buildBlocks(); syncVkind(); bindStage(); bindSplit(); showDetail();
+(document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(start, start);
+</script>
+</body>
+</html>

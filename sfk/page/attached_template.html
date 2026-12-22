@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<!-- python3 sfk graph が，この雛形（sfk/page/attached_template.html）に添付の .md の本文を差し込んで，出力先の attached/ の下の頁を作る．手で編集しない．正本は添付の .md．差し込む物は sfk/attached.py の冒頭 -->
+<!-- 色と文字は sfk/page/graph_template.html に合わせた．本文は .md の文字のまま届き，この頁の中で HTML にする（sfk/page/sfk_markdown.js と markdown-it）．数式は KaTeX で組む．読めない時は，文字のまま出す -->
+<link rel="stylesheet" href="__KATEX__/katex.min.css">
+<script>
+/* 表示モードは依存図（graph.html）で選んだ物に合わせる */
+try { if (localStorage.getItem("depgraph-theme") === "dark") document.documentElement.dataset.theme = "dark"; } catch (e) { /* 保存を読めない時はライト */ }
+</script>
+<style>
+:root {
+  color-scheme: light;
+  --surface: #ffffff; --ink: #1b1f24; --ink-2: #5b636e; --ink-3: #8a919b; --line: #d9dde3; --soft: #f3f4f6; --link: #1b5fb8;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --surface: #181b20; --ink: #e7e9ec; --ink-2: #a9b0ba; --ink-3: #7f8792; --line: #333942; --soft: #21252b; --link: #7db4ff;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; padding: 28px 24px 64px;
+  font-family: system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", sans-serif;
+  font-size: 15px; line-height: 1.75; color: var(--ink); background: var(--surface);
+}
+main, header { max-width: 860px; margin: 0 auto; }
+header { font-size: 12px; color: var(--ink-3); padding-bottom: 10px; margin-bottom: 18px; border-bottom: 1px solid var(--line); }
+a { color: var(--link); }
+h1 { font-size: 1.55em; line-height: 1.35; margin: 0 0 .7em; }
+h2 { font-size: 1.2em; margin: 1.9em 0 .6em; padding-bottom: .25em; border-bottom: 1px solid var(--line); }
+h3 { font-size: 1.05em; margin: 1.5em 0 .5em; }
+p { margin: .6em 0; }
+/* 行頭の $$ の塊は，前後の文と別の段落になる．段落の余白を重ねず，数式の余白（下の span.math.display）だけにする */
+p.math-block { margin: 0; }
+ul, ol { padding-left: 1.5em; margin: .5em 0; }
+li { margin: .3em 0; }
+code { font: .9em ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--soft); padding: 1px 4px; border-radius: 3px; }
+pre { background: var(--soft); padding: 10px 12px; border-radius: 6px; overflow-x: auto; }
+pre code { background: none; padding: 0; }
+/* 本文を HTML にできなかった時に，.md の文字のまま出す枠 */
+pre.raw { white-space: pre-wrap; }
+img { max-width: 100%; height: auto; background: #fff; border-radius: 4px; }
+/* 表は，横に送れる枠に入れる（下の script が包む） */
+.tbl { overflow-x: auto; margin: .8em 0; }
+table { border-collapse: collapse; font-size: 14px; }
+th, td { border: 1px solid var(--line); padding: 4px 10px; text-align: left; vertical-align: top; }
+th { background: var(--soft); font-weight: 600; white-space: nowrap; }
+blockquote { margin: .8em 0; padding: 0 0 0 12px; border-left: 3px solid var(--line); color: var(--ink-2); }
+.katex-display, span.math.display { display: block; overflow-x: auto; overflow-y: hidden; padding: 4px 0; margin: .6em 0; }
+span.math.display > .katex-display { margin: 0; padding: 0; }
+</style>
+</head>
+<body>
+<header>正本：<a href="__SOURCE__">__SOURCE_NAME__</a>（この頁は <code>python3 sfk graph</code> が正本から作る．手で編集しない）</header>
+<main></main>
+<noscript>この頁は，本文をブラウザの中で描きます．JavaScript を使えない時は，上のリンクから正本を開いてください</noscript>
+<script id="data" type="application/json">/*__DATA__*/</script>
+<script src="__KATEX__/katex.min.js"></script>
+<script src="__MARKDOWN_IT__/markdown-it.umd.min.js"></script>
+<script src="__PAGE__/sfk_markdown.js"></script>
+<script>
+"use strict";
+// D.text は添付の .md の文字のまま，D.images は画像の表（本文に書かれた経路 → この頁から見た経路），D.macros は数式のマクロ
+const D = JSON.parse(document.getElementById("data").textContent);
+const main = document.querySelector("main");
+try {
+  main.innerHTML = sfkMarkdown.render(D.text, { images: D.images });
+} catch (e) {
+  // 本文を描く物を読めない時は，文字のまま出す
+  const raw = document.createElement("pre");
+  raw.className = "raw";
+  raw.textContent = D.text;
+  main.replaceChildren(raw);
+}
+main.querySelectorAll("table").forEach(t => { const w = document.createElement("div"); w.className = "tbl"; t.replaceWith(w); w.appendChild(t); });
+if (window.katex) main.querySelectorAll("span.math").forEach(m => {
+  try { katex.render(m.textContent, m, { displayMode: m.classList.contains("display"), throwOnError: false, macros: Object.assign({}, D.macros) }); } catch (e) { /* TeX のまま残す */ }
+});
+</script>
+</body>
+</html>

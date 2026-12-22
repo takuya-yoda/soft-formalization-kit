@@ -1,0 +1,265 @@
+% モジュール kapitza-pendulum-eom-eff の導出のノート
+% 組み方：lualatex kapitza-pendulum-eom-eff.tex（LuaLaTeX と luatexja が要る）
+\documentclass[a4paper,11pt]{ltjsarticle}
+\usepackage{amsmath,amssymb}
+\allowdisplaybreaks
+
+\title{Kapitza 振り子の遅いモードの有効的な運動方程式}
+\author{}
+\date{}
+
+\begin{document}
+\maketitle
+
+\section{問題}
+
+Kapitza 振り子は，支点が鉛直に振動する振り子である．
+支点の振動が振り子に及ぼす力は，時間平均が 0 である．
+そのため，素朴には，支点の振動は，振り子の遅い運動に効果を残さないように見える．
+しかし，この力の大きさは振り子の角度に依るので，平均しても消えない効果が残り得る．
+これは自明でないので，論証を要する．
+本ノートでは，角度を速いモードと遅いモードに分け，速いモードを先に解き，運動方程式を 1 周期で平均する．
+この手順で，遅いモードが従う有効的な運動方程式を導く．
+
+出発点を定める．
+モジュール kapitza-pendulum-eom の主張のうち，無次元化した運動方程式を，そのまま用いる．
+\begin{equation}
+  \frac{d^2 \varphi}{d \tau^2} = - \left( k - \varepsilon \cos \tau \right) \sin \varphi
+  \label{eq:motion}
+\end{equation}
+ただし，$\varphi$ は，真下から測った振り子の角度である．
+$\tau$，$k$，$\varepsilon$ は，同じモジュールが定める無次元量であり，次の通りである．
+\begin{equation}
+  \tau = \omega t, \qquad
+  k = \frac{g}{l \omega^2}, \qquad
+  \varepsilon = \frac{a}{l}
+  \label{eq:dimensionless}
+\end{equation}
+ただし，$t$ は時間，$\omega$ は支点の振動の角振動数，$a$ は支点の振動の振幅，$l$ は振り子の長さ，$g$ は重力加速度である．
+$\tau$ は，支点の振動の位相で測った時間である．支点の振動の周期は，$\tau$ では $2 \pi$ である．
+式 \eqref{eq:motion} の右辺は，重力の項 $- k \sin \varphi$ と，支点の振動の項 $\varepsilon \cos \tau \sin \varphi$ から成る．
+
+近似の為に，2 つの無次元量について，次を仮定する．
+\begin{align}
+  \text{仮定 1：} \quad & k \ll 1
+  \label{eq:assumption-1}\\
+  \text{仮定 2：} \quad & \varepsilon \ll 1
+  \label{eq:assumption-2}
+\end{align}
+仮定 1 は，支点の振動が，重力による振り子の振動より十分に速い事を表す．
+なぜなら，$k$ は，振り子の固有の角振動数 $\sqrt{g / l}$ と，支点の角振動数 $\omega$ の比の 2 乗だからである．
+仮定 2 は，支点の振動の振幅が，振り子の長さより十分に小さい事を表す．
+
+\section{速いモードと遅いモードへの分解}
+
+式 \eqref{eq:motion} は，2 つの時間の尺度を併せ持つ．
+支点の振動の項は，周期 $2 \pi$ で振動する．
+一方で，重力の項が生む運動は，仮定 1 により，それより十分に遅い．
+2 つの尺度が混ざったままでは，平均を取る相手が定まらない．
+そこで，角度を，遅いモードと速いモードの和に分ける．
+\begin{equation}
+  \varphi(\tau) = \Phi(\tau) + \phi(\tau)
+  \label{eq:split}
+\end{equation}
+ただし，$\Phi$ は遅いモード，$\phi$ は周期 $2 \pi$ で振動する速いモードである．
+分け方を一意にする為に，1 周期での平均を導入する．
+\begin{equation}
+  \langle A \rangle (\tau) = \frac{1}{2 \pi} \int_{\tau}^{\tau + 2 \pi} A(\tau') \, d \tau'
+  \label{eq:average}
+\end{equation}
+ただし，$A$ は $\tau$ の任意の関数である．
+この平均を用いて，速いモードは，どの時刻でも平均が 0 であると定める．
+\begin{equation}
+  \langle \phi \rangle = 0
+  \label{eq:zero-mean}
+\end{equation}
+
+さらに，2 つのモードの性質について，次を仮定する．
+\begin{align}
+  \text{仮定 3：} \quad & \left\lvert \frac{d \Phi}{d \tau} \right\rvert \ll 1
+  \label{eq:assumption-3}\\
+  \text{仮定 4：} \quad & \lvert \phi \rvert \ll 1
+  \label{eq:assumption-4}
+\end{align}
+仮定 3 は，遅いモードが，1 周期の間にほとんど変わらない事を表す．
+仮定 4 は，速いモードの振れが小さい事を表す．
+仮定 1 と仮定 2 は，系の係数についての条件である．
+これに対して，仮定 3 と仮定 4 は，解についての条件である．
+したがって，仮定 3 と仮定 4 は，解を得た時点で，その解と矛盾しない事を確かめる．
+
+仮定 3 により，平均の中では，$\Phi$ と，$\Phi$ だけの関数を，定数として扱う．
+すなわち，次の通りとする．
+\begin{equation}
+  \langle \Phi \rangle = \Phi, \qquad
+  \left\langle \frac{d^2 \Phi}{d \tau^2} \right\rangle = \frac{d^2 \Phi}{d \tau^2}
+  \label{eq:slow-constant}
+\end{equation}
+
+\section{運動方程式の展開}
+
+2 つのモードは，式 \eqref{eq:motion} の $\sin \varphi$ の中で混ざっているので，そのままでは別々に扱えない．
+そこで，$\sin \varphi$ を，$\Phi$ の周りで $\phi$ の 1 次まで展開する．
+展開の目的は，速いモード $\phi$ についての式を線形にする事である．
+展開が許されるのは，仮定 4 により，$\phi$ が十分に小さいからである．
+
+まず，式 \eqref{eq:split} を $\sin \varphi$ に入れ，加法定理を用いる．
+続いて，$\phi$ の 1 次までの近似 $\cos \phi \simeq 1$，$\sin \phi \simeq \phi$ を用いる．
+\begin{align}
+  \sin \varphi
+  &= \sin \left( \Phi + \phi \right) \notag\\
+  &= \sin \Phi \cos \phi + \cos \Phi \sin \phi \notag\\
+  &\simeq \sin \Phi + \phi \cos \Phi
+  \label{eq:sine}
+\end{align}
+次に，式 \eqref{eq:split} と式 \eqref{eq:sine} を，式 \eqref{eq:motion} に入れて，右辺を開く．
+\begin{align}
+  \frac{d^2 \Phi}{d \tau^2} + \frac{d^2 \phi}{d \tau^2}
+  &= - \left( k - \varepsilon \cos \tau \right) \left( \sin \Phi + \phi \cos \Phi \right) \notag\\
+  &= - k \sin \Phi - k \, \phi \cos \Phi \notag\\
+  &\quad + \varepsilon \cos \tau \sin \Phi + \varepsilon \, \phi \cos \tau \cos \Phi
+  \label{eq:expanded}
+\end{align}
+以下では，式 \eqref{eq:expanded} の右辺の 4 つの項を，現れる順に，第 1 項から第 4 項と呼ぶ．
+
+\section{速いモード}
+
+遅いモードの式を得るには，先に速いモード $\phi$ の形が要る．
+どの項が $\phi$ を決めるかは，項の大きさを比べないと分からない．
+そこで，式 \eqref{eq:expanded} から，周期 $2 \pi$ で振動する項のうち，最も大きい物を取り出す．
+
+左辺で振動する項は，$d^2 \phi / d \tau^2$ である．
+$\phi$ は $\tau$ について角振動数 1 で振動するので，この項の大きさは $\lvert \phi \rvert$ と同じ程度である．
+右辺で $\phi$ を含む項は，第 2 項と第 4 項である．
+この 2 つが，左辺の $d^2 \phi / d \tau^2$ に比べて小さい事を確かめる．
+\begin{align}
+  \frac{\lvert k \, \phi \cos \Phi \rvert}{\lvert d^2 \phi / d \tau^2 \rvert}
+  &\sim \frac{k \, \lvert \phi \rvert \, \lvert \cos \Phi \rvert}{\lvert \phi \rvert}
+   = k \, \lvert \cos \Phi \rvert
+   \le k \ll 1
+  \label{eq:small-1}\\
+  \frac{\lvert \varepsilon \, \phi \cos \tau \cos \Phi \rvert}{\lvert d^2 \phi / d \tau^2 \rvert}
+  &\sim \frac{\varepsilon \, \lvert \phi \rvert \, \lvert \cos \tau \cos \Phi \rvert}{\lvert \phi \rvert}
+   = \varepsilon \, \lvert \cos \tau \cos \Phi \rvert
+   \le \varepsilon \ll 1
+  \label{eq:small-2}
+\end{align}
+ただし，$\sim$ は，大きさが同じ程度である事を表す．
+式 \eqref{eq:small-1} の最後の不等式は仮定 1 であり，式 \eqref{eq:small-2} の最後の不等式は仮定 2 である．
+また，右辺の第 1 項は，$\Phi$ だけの関数なので，仮定 3 により 1 周期の間にほとんど変わらない．
+したがって，第 1 項は，振動する項に入らない．
+そこで，速いモードの式として，左辺の振動する項と，右辺の第 3 項を等しいと置く．
+\begin{equation}
+  \frac{d^2 \phi}{d \tau^2} = \varepsilon \sin \Phi \cos \tau
+  \label{eq:fast}
+\end{equation}
+
+仮定 3 により $\Phi$ を定数として，式 \eqref{eq:fast} を $\tau$ で 2 回積分する．
+\begin{align}
+  \frac{d \phi}{d \tau} &= \varepsilon \sin \Phi \sin \tau + c_1 \notag\\
+  \phi &= - \varepsilon \sin \Phi \cos \tau + c_1 \tau + c_0
+  \label{eq:integrated}
+\end{align}
+ただし，$c_1$ と $c_0$ は積分定数である．
+積分定数は，式 \eqref{eq:zero-mean} から決まる．
+式 \eqref{eq:integrated} の 2 行目を，式 \eqref{eq:average} で平均する．
+\begin{align}
+  \langle \phi \rangle
+  &= - \varepsilon \sin \Phi \, \langle \cos \tau \rangle + c_1 \langle \tau \rangle + c_0 \notag\\
+  &= c_1 \left( \tau + \pi \right) + c_0
+  \label{eq:constants}
+\end{align}
+2 行目では，$\langle \cos \tau \rangle = 0$ と $\langle \tau \rangle = \tau + \pi$ を用いた．
+式 \eqref{eq:constants} がどの $\tau$ でも 0 になるのは，$c_1 = 0$ かつ $c_0 = 0$ の時だけである．
+したがって，速いモードは次の形になる．
+\begin{equation}
+  \phi(\tau) = - \varepsilon \sin \Phi \cos \tau
+  \label{eq:fast-solution}
+\end{equation}
+検算として，式 \eqref{eq:fast-solution} を $\tau$ で 2 回微分する．
+\begin{equation}
+  \frac{d^2 \phi}{d \tau^2}
+  = - \varepsilon \sin \Phi \cdot \left( - \cos \tau \right)
+  = \varepsilon \sin \Phi \cos \tau
+  \label{eq:fast-check}
+\end{equation}
+これは，式 \eqref{eq:fast} の右辺と一致する．
+
+ここで，仮定 4 を確かめる．
+式 \eqref{eq:fast-solution} の大きさを，上から押さえる．
+\begin{equation}
+  \lvert \phi \rvert
+  = \varepsilon \, \lvert \sin \Phi \rvert \, \lvert \cos \tau \rvert
+  \le \varepsilon \ll 1
+  \label{eq:fast-size}
+\end{equation}
+最後の不等式は，仮定 2 である．
+したがって，仮定 4 は，仮定 2 の下で，得られた解と矛盾しない．
+
+\section{遅いモード}
+
+速いモードの形が決まったので，それが遅いモードに残す効果を求める．
+振動する項の多くは，平均すると消える．
+しかし，速いモード $\phi$ と $\cos \tau$ の積は，同じ周期で振動する物どうしの積なので，消えるとは限らない．
+そこで，式 \eqref{eq:expanded} の両辺を，式 \eqref{eq:average} で 1 周期について平均する．
+
+各項の平均を，順に求める．
+左辺の $d^2 \Phi / d \tau^2$ は，式 \eqref{eq:slow-constant} により，そのまま残る．
+左辺の $d^2 \phi / d \tau^2$ の平均は，0 である．なぜなら，式 \eqref{eq:fast} の右辺の平均が 0 だからである．
+右辺の第 1 項は，$\Phi$ だけの関数なので，$- k \sin \Phi$ のまま残る．
+右辺の第 2 項の平均は，式 \eqref{eq:zero-mean} により，$- k \cos \Phi \, \langle \phi \rangle = 0$ である．
+右辺の第 3 項の平均は，$\langle \cos \tau \rangle = 0$ なので，0 である．
+右辺の第 4 項の平均は，式 \eqref{eq:fast-solution} を入れて計算する．
+\begin{align}
+  \langle \varepsilon \, \phi \cos \tau \cos \Phi \rangle
+  &= \varepsilon \cos \Phi \, \langle \phi \cos \tau \rangle \notag\\
+  &= \varepsilon \cos \Phi \, \langle - \varepsilon \sin \Phi \cos \tau \cdot \cos \tau \rangle \notag\\
+  &= - \varepsilon^2 \sin \Phi \cos \Phi \, \langle \cos^2 \tau \rangle \notag\\
+  &= - \varepsilon^2 \sin \Phi \cos \Phi \, \left\langle \frac{1 + \cos 2 \tau}{2} \right\rangle \notag\\
+  &= - \frac{\varepsilon^2}{2} \sin \Phi \cos \Phi
+  \label{eq:mean-term}
+\end{align}
+4 行目では，倍角の公式 $\cos^2 \tau = (1 + \cos 2 \tau) / 2$ を用いた．
+5 行目では，$\langle \cos 2 \tau \rangle = 0$ を用いた．
+以上をまとめ，$\sin \Phi$ で括ると，遅いモードの式を得る．
+\begin{align}
+  \frac{d^2 \Phi}{d \tau^2}
+  &= - k \sin \Phi - \frac{\varepsilon^2}{2} \sin \Phi \cos \Phi \notag\\
+  &= - \left( k + \frac{\varepsilon^2}{2} \cos \Phi \right) \sin \Phi
+  \label{eq:slow}
+\end{align}
+第 4 項は，速いモードの式では，式 \eqref{eq:small-2} により落とした項である．
+しかし，平均の式では，それより大きい振動の項が全て消える．
+そのため，第 4 項の平均が，支点の振動が遅いモードに残す最低次の効果になる．
+
+ここで，仮定 3 を確かめる．
+式 \eqref{eq:slow} の右辺の大きさを，上から押さえる．
+\begin{equation}
+  \left\lvert \frac{d^2 \Phi}{d \tau^2} \right\rvert
+  = \left\lvert k + \frac{\varepsilon^2}{2} \cos \Phi \right\rvert \, \lvert \sin \Phi \rvert
+  \le k + \frac{\varepsilon^2}{2} \ll 1
+  \label{eq:slow-size}
+\end{equation}
+最後の不等式は，仮定 1 と仮定 2 から従う．
+式 \eqref{eq:slow-size} により，遅いモードの速度 $d \Phi / d \tau$ が 1 周期の間に変わる量は，高々 $2 \pi \left( k + \varepsilon^2 / 2 \right)$ であり，1 より十分に小さい．
+すなわち，ある時刻に仮定 3 が成り立てば，続く 1 周期の間も，仮定 3 は成り立つ．
+この意味で，仮定 3 は，仮定 1 と仮定 2 の下で，得られた式と矛盾しない．
+
+\section{結論}
+
+仮定 1 から仮定 4 の下で，式 \eqref{eq:motion} の角度は，式 \eqref{eq:split} の通りに分かれる．
+速いモードは，式 \eqref{eq:fast-solution} で与えられる．
+遅いモードは，有効的な運動方程式 \eqref{eq:slow} に従う．
+式 \eqref{eq:slow} の右辺の第 1 項は，重力の項である．
+第 2 項は，支点の振動が残す効果である．
+支点の振動の項そのものの平均は 0 である．
+しかし，速いモードとの積の平均は 0 でないので，第 2 項が残る．
+
+結論の強さを述べる．
+この結論は，$\phi$ の 1 次までの近似である．
+落とした項の大きさは，式 \eqref{eq:small-1} と式 \eqref{eq:small-2} の比で見積もっただけである．誤差の上限は示していない．
+また，仮定 3 と仮定 4 は，得られた解と矛盾しない事を確かめただけである．仮定 1 と仮定 2 から導いたのではない．
+特に，仮定 3 が全ての時刻で成り立つ事は，示していない．
+したがって，結論が当てはまるのは，$k$ と $\varepsilon$ が共に十分に小さく，かつ遅いモードの速度が小さい運動である．
+$k$ や $\varepsilon$ が小さくない時，または振り子が速く回る運動で，結論がどこまで成り立つかは，本ノートからは言えない．
+
+\end{document}

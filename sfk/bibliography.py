@@ -1,0 +1,481 @@
+"""文献：`.bib` から書誌の 1 行を作り，文献の節を検査する
+
+入口は `analyse(modules, cfg)` の 1 つである．検査の全体（`checker.py`）が呼ぶ
+
+    import bibliography
+
+    findings = bibliography.analyse(found.modules, cfg)
+    findings             文献に関する検査の結果（`codes.py` の `Finding`）の一覧
+    module.references    各モジュールの，引いた文献の一覧（下の `Reference`）．書かれた順．属性は `modules.py` の
+                         `Module` が宣言していて（読み取りの時点では `None`），ここが埋める
+
+    bibliography.as_json(module)   機械向けの形（辞書の一覧）．`check --json` と，依存図に渡すデータが使う
+
+読むだけで，何も書かない．外部の命令（`pandoc` など）は使わない
+
+文献の節の書き方
+
+- 箇条書きに，`.bib` の key を 1 つずつ書く．バッククォートで囲んでも，囲まなくてもよい
+- `.bib` は，設定の `bib` が指す 1 つ．文献を引くモジュールが無ければ，設定も `.bib` も要らない
+
+書誌の 1 行の形
+
+    著者, 題, 誌名 巻, 頁 (年)
+
+- 著者は姓だけ．4 人以上は，最初の 1 人と et al.
+- 題は `<em>`，巻は `<strong>` で囲む．誌名が無い時は，`booktitle`，`publisher` の順に代える
+- 1 行は HTML である．`.bib` の中の `<` `>` `&` は逃がしてある
+- 題などの中の数式（`$…$`）は，`<span class="math inline">TeX</span>` にして残す
+  （本文の数式と同じ要素．頁の側で KaTeX が組む）
+
+リンクは，`doi` と `eprint`（arXiv）の両方．どちらも無い時だけ `url`（`http://` `https://` で始まる物）
+"""
+import re
+import unicodedata
+from html import escape, unescape
+from urllib.parse import quote
+
+import codes
+import modules as reading
+
+# `.bib` の項目のうち，文献でない物
+_NOT_ENTRIES = ("comment", "string", "preamble")
+
+
+class Reference:
+    """モジュールが引いた文献の 1 つ
+
+    - `cite`：`.bib` の key（書かれた文字のまま．HTML ではない）
+    - `html`：書誌の 1 行（HTML．そのまま頁に置ける）．`.bib` に無い時は空の文字列
+    - `links`：リンクの一覧．1 つが `{"name": 表示する名前, "href": リンク先}`（どちらも HTML ではない．
+      頁に置く側が逃がす）
+    - `missing`：`.bib` に無いか（設定に `bib` が無い時も真）
+
+    欄の名前を `key` にしないのは，出力を git に置いた時に，機密を探す道具が `"key": "…"` を
+    鍵と見誤る事が在る為である
+    """
+
+    def __init__(self, cite, fields=None):
+        self.cite = cite
+        self.missing = fields is None
+        self.html = "" if fields is None else citation(fields)
+        self.links = [] if fields is None else links(fields)
+
+    def as_json(self):
+        return {"cite": self.cite, "html": self.html, "links": self.links, "missing": self.missing}
+
+
+def analyse(modules, cfg):
+    """各モジュールの文献の節を読んで `module.references` を埋め，検査の結果を返す．このファイルの冒頭を見よ"""
+    findings = []
+    entries = None  # `.bib` は，文献を引くモジュールが在る時にだけ読む
+    for module in modules:
+        keys = _keys(module, findings)
+        module.references = []
+        if keys and cfg.bib is None:
+            shown = "，".join("`{}`".format(key) for key in keys)
+            findings.append(codes.BIB_NOT_CONFIGURED.at(module, keys=shown))
+        elif keys and entries is None:
+            entries = _read_file(cfg, findings)
+        for key in keys:
+            reference = Reference(key, (entries or {}).get(key))
+            module.references.append(reference)
+            if cfg.bib is None:
+                continue
+            if reference.missing:
+                findings.append(codes.REFERENCE_UNKNOWN.at(module, key=key, bib=reading.relative(cfg.bib, cfg.root)))
+            elif not reference.links:
+                findings.append(codes.REFERENCE_NO_LINK.at(module, key=key))
+    return findings
+
+
+def as_json(module):
+    """モジュールの文献の一覧を，機械向けの形にする"""
+    return [reference.as_json() for reference in module.references]
+
+
+# key 1 つの形：空白，`,`，バッククォート，`{}` を含まない（`.bib` の key に書けない字と，複数を並べた形を除く）
+_ONE_KEY = re.compile(r"[^\s,`{}]+$")
+
+
+def _keys(module, findings):
+    """文献の節に書かれた key の一覧．節の書き方についての検査の結果を `findings` に足す"""
+    items, rest = reading.bullets(module.body("文献"))
+    for line in rest:
+        findings.append(codes.REFERENCE_OUTSIDE_LIST.at(module, text=reading.brief(line)))
+    keys = []
+    for item in items:
+        key = item.strip().strip("`").strip()
+        if not _ONE_KEY.match(key):
+            findings.append(codes.REFERENCE_NOT_ONE_KEY.at(module, text=reading.brief(item)))
+        elif key in keys:
+            findings.append(codes.REFERENCE_DUPLICATE.at(module, key=key))
+        else:
+            keys.append(key)
+    return keys
+
+
+def _read_file(cfg, findings):
+    """設定の `.bib` を読む．UTF-8 として読めない所は，飛ばして読む"""
+    data = cfg.bib.read_bytes()
+    try:
+        text = data.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        findings.append(codes.BIB_NOT_UTF8.at_path(reading.relative(cfg.bib, cfg.root)))
+        text = data.decode("utf-8", errors="replace")
+    return read(text)
+
+
+# ---- `.bib` を読む ----
+
+_ENTRY = re.compile(r"@(\w+)\s*\{")
+_KEY = re.compile(r"\s*([^,\s{}]+)\s*,")
+
+
+def read(text):
+    """`.bib` の文字列を読んで，key → 欄（名前は小文字．値は，外側の `{}` や `""` を外した文字列）の辞書を返す
+
+    項目は `@種類{key, 欄 = 値, …}` の形．`@comment` `@string` `@preamble` は，中身ごと飛ばす．
+    項目の外の文は読まない．同じ key が 2 つ在る時は，先の物を使う．
+    `{}` が閉じていない項目が在っても止まらず，その後ろの項目も読む
+    """
+    entries, at = {}, 0
+    while True:
+        match = _ENTRY.search(text, at)
+        if not match:
+            return entries
+        skipped = match.group(1).lower() in _NOT_ENTRIES
+        end = _closing(text, match.end(), 1)
+        key = None if skipped else _KEY.match(text, match.end())
+        if key:
+            entries.setdefault(key.group(1), _fields(text[key.end() : len(text) if end is None else end - 1]))
+        # 読んだ項目と，飛ばす物（`@comment` など）は，閉じる `}` の後ろから続ける．`{}` が閉じていない時と，
+        # key が無くて項目でなかった時は，その中に在る項目を読めるように，頭の直後から続ける
+        at = end if end is not None and (key or skipped) else match.end()
+
+
+def _closing(text, start, depth=0):
+    """`start` から読んで，`{}` の深さが 0 に戻った直後の位置を返す．戻らなければ `None`"""
+    for i in range(start, len(text)):
+        depth += (text[i] == "{") - (text[i] == "}")
+        if depth == 0:
+            return i + 1
+    return None
+
+
+_FIELD = re.compile(r"\s*([A-Za-z][\w-]*)\s*=\s*")
+_COMMA = re.compile(r"\s*,")
+
+
+def _fields(body):
+    """項目の中身（key の後ろ）を，欄の名前 → 値 に分ける．値は `{…}`，`"…"`，裸の語（数など）"""
+    fields, i, n = {}, 0, len(body)
+    while True:
+        match = _FIELD.match(body, i)
+        if not match:
+            return fields
+        i = j = match.end()
+        if i < n and body[i] == "{":
+            end = _closing(body, i)
+            value, j = (body[i + 1 :], n) if end is None else (body[i + 1 : end - 1], end)
+        elif i < n and body[i] == '"':
+            # 引用符の値は，`{}` の外の引用符で閉じる
+            depth, j = 0, i + 1
+            while j < n and not (body[j] == '"' and depth == 0):
+                depth += (body[j] == "{") - (body[j] == "}")
+                j += 1
+            value, j = body[i + 1 : j], j + 1
+        else:
+            while j < n and body[j] not in ",\n":
+                j += 1
+            value = body[i:j]
+        fields[match.group(1).lower()] = " ".join(value.split())
+        comma = _COMMA.match(body, j)
+        i = comma.end() if comma else j
+
+
+# ---- 書誌の 1 行 ----
+
+
+def citation(fields):
+    """欄の辞書 → 書誌の 1 行（HTML）．形は，このファイルの冒頭を見よ"""
+    title = tex_to_html(fields.get("title", ""))
+    venue = tex_to_html(fields.get("journal") or fields.get("booktitle") or fields.get("publisher") or "")
+    if venue and fields.get("volume"):
+        venue += " <strong>{}</strong>".format(tex_to_html(fields["volume"]))
+    if venue and fields.get("pages"):
+        venue += ", " + tex_to_html(fields["pages"])
+    parts = [_authors(fields.get("author", "")), "<em>{}</em>".format(title) if title else "", venue]
+    year = "({})".format(tex_to_html(fields["year"])) if fields.get("year") else ""
+    return " ".join(x for x in (", ".join(x for x in parts if x), year) if x)
+
+
+def _authors(author):
+    """`author` の欄 → 姓を並べた文字列（HTML）．4 人以上と，`and others` で終わる時は，最初の 1 人と et al."""
+    people = _split(author, r"\s+and\s+")
+    others = people[-1:] == ["others"]
+    names = [tex_to_html(_surname(person)) for person in (people[:-1] if others else people)]
+    names = [name for name in names if name]
+    if names and (others or len(names) > 3):
+        return names[0] + " et al."
+    return ", ".join(names)
+
+
+def _surname(person):
+    """著者 1 人の名前 → 姓．「姓, 名」なら `,` の前，「名 姓」なら最後の語．`{…}` で囲んだ名前は分けない"""
+    family = _split(person, ",")
+    if len(family) > 1:
+        return family[0]
+    return (_split(person, r"\s+") or [""])[-1]
+
+
+def _split(text, pattern):
+    """`{}` の外に在る区切り（正規表現）で分ける．前後の空白を除き，空の物は捨てる"""
+    depth, outside = 0, []
+    for c in text:
+        depth += c == "{"
+        outside.append("x" if depth else c)  # `{}` の中は，区切りに当たらない字に置き換えて探す
+        depth = max(depth - (c == "}"), 0)
+    pieces, last = [], 0
+    for match in re.finditer(pattern, "".join(outside)):
+        pieces.append(text[last : match.start()])
+        last = match.end()
+    pieces.append(text[last:])
+    return [piece.strip() for piece in pieces if piece.strip()]
+
+
+# ---- リンク ----
+
+# `.bib` の欄に書かれる，LaTeX の逃がし（`\_` `\%` など）
+_ESCAPED = re.compile(r"\\([_%&#$~{}])")
+# `doi` と `eprint` の欄の頭に書かれている事の在る，要らない部分
+_DOI_HEAD = re.compile(r"^(https?://(dx\.)?doi\.org/|doi:)\s*", re.I)
+_ARXIV_HEAD = re.compile(r"^arxiv:\s*", re.I)
+_URL_COMMAND = re.compile(r"\\url\s*\{(.*)\}$")
+
+
+def links(fields):
+    """欄の辞書 → リンクの一覧（`[{"name": 表示する名前, "href": リンク先}]`）
+
+    `doi` と，arXiv の `eprint` の両方．どちらも無い時だけ `url`．`url` は，`http://` か `https://` で
+    始まる物だけをリンクにする（他の物は，頁の中で押せるリンクにしない）
+    """
+
+    def plain(name):
+        return _ESCAPED.sub(r"\1", fields.get(name, "")).strip()
+
+    found = []
+    doi = _DOI_HEAD.sub("", plain("doi"))
+    if doi:
+        found.append({"name": "DOI", "href": "https://doi.org/" + quote(doi, safe="/")})
+    eprint = plain("eprint")
+    if eprint and fields.get("archiveprefix", "arXiv").lower() == "arxiv":
+        eprint = _ARXIV_HEAD.sub("", eprint)
+        found.append({"name": "arXiv:" + eprint, "href": "https://arxiv.org/abs/" + quote(eprint, safe="/")})
+    if not found:
+        wrapped = _URL_COMMAND.match(fields.get("url", "").strip())
+        url = _ESCAPED.sub(r"\1", wrapped.group(1)).strip() if wrapped else plain("url")
+        if re.match(r"https?://", url, re.I):
+            found.append({"name": "URL", "href": url})
+    return found
+
+
+# ---- LaTeX の命令を文字に直す ----
+
+# アクセントの命令 → 重ねる符号．`\'e` `\'{e}` `{\'e}` `\c{c}` `\v s` の，どの書き方でも読む
+_ACCENTS = {
+    "'": "\u0301",
+    "`": "\u0300",
+    "^": "\u0302",
+    '"': "\u0308",
+    "~": "\u0303",
+    "=": "\u0304",
+    ".": "\u0307",
+    "u": "\u0306",
+    "v": "\u030c",
+    "H": "\u030b",
+    "c": "\u0327",
+    "k": "\u0328",
+    "r": "\u030a",
+    "d": "\u0323",
+    "b": "\u0331",
+}
+# 文字と記号の命令 → 文字
+_SYMBOLS = {
+    "o": "ø",
+    "O": "Ø",
+    "ss": "ß",
+    "ae": "æ",
+    "AE": "Æ",
+    "oe": "œ",
+    "OE": "Œ",
+    "aa": "å",
+    "AA": "Å",
+    "l": "ł",
+    "L": "Ł",
+    "i": "ı",
+    "j": "ȷ",
+    "dh": "ð",
+    "DH": "Ð",
+    "th": "þ",
+    "TH": "Þ",
+    "textendash": "–",
+    "textemdash": "—",
+    "textquotedblleft": "“",
+    "textquotedblright": "”",
+    "textquoteleft": "‘",
+    "textquoteright": "’",
+    "textquotedbl": '"',
+    "textquotesingle": "'",
+    "ldots": "…",
+    "dots": "…",
+    "textellipsis": "…",
+    "S": "§",
+    "P": "¶",
+    "copyright": "©",
+    "pounds": "£",
+    "textregistered": "®",
+    "texttrademark": "™",
+    "textdegree": "°",
+    "textbullet": "•",
+    "textperiodcentered": "·",
+    "textbackslash": "\\",
+    "textasciitilde": "~",
+    "textasciicircum": "^",
+    "textunderscore": "_",
+    "textbar": "|",
+    "textless": "<",
+    "textgreater": ">",
+    "slash": "/",
+    "LaTeX": "LaTeX",
+    "TeX": "TeX",
+}
+# 記号 1 字の命令（`\&` など）は，その字になる．下は，別の字になる物
+_CONTROL_SYMBOLS = {",": "\u2009", " ": " ", "\\": " ", "/": "", "-": "", "@": ""}
+# 引数を要素で囲む命令（`\emph{…}`）と，その後ろを `}` まで囲む命令（`{\em …}`）
+_STYLES = {
+    "emph": "em",
+    "textit": "em",
+    "textsl": "em",
+    "textbf": "strong",
+    "texttt": "code",
+    "textsuperscript": "sup",
+    "textsubscript": "sub",
+}
+_DECLARATIONS = {
+    "em": "em",
+    "it": "em",
+    "sl": "em",
+    "itshape": "em",
+    "slshape": "em",
+    "bf": "strong",
+    "bfseries": "strong",
+    "tt": "code",
+    "ttfamily": "code",
+}
+# TeX が別の字に組む，文字の並び．長い物を先に見る
+_LIGATURES = (("---", "—"), ("--", "–"), ("``", "“"), ("''", "”"), ("`", "‘"), ("'", "’"), ("~", "\u00a0"))
+_WORD = re.compile(r"\\([A-Za-z]+)\s*")
+_MATH = '<span class="math inline">{}</span>'
+
+
+def tex_to_html(tex):
+    r"""`.bib` の欄の値（LaTeX）→ HTML
+
+    - アクセント（`\'e`），文字（`\o` `\ss`），記号（`\&` `\textendash`），引用符（`` `` ''）と
+      ダッシュ（`--`）は，文字に直す．`{}` は外す
+    - `\emph{…}` `\textbf{…}` などは，要素（`<em>` `<strong>`）に直す
+    - 数式（`$…$`）は，`<span class="math inline">TeX</span>` にして残す．頁の側で組む
+    - 知らない命令は，名前を落として，引数の中身を残す
+    - 他の文字は，HTML の記号（`<` `>` `&`）を逃がして出す．出て来る要素は，ここで作った物だけである
+    """
+    out, i, n = [], 0, len(tex)
+    while i < n:
+        c = tex[i]
+        if c == "$":
+            mark = "$$" if tex.startswith("$$", i) else "$"
+            end = _math_end(tex, i + len(mark), mark)
+            if end is None:
+                out.append("$")
+                i += 1
+            else:
+                out.append(_MATH.format(escape(tex[i + len(mark) : end].strip(), quote=False)))
+                i = end + len(mark)
+        elif c == "\\":
+            word = _WORD.match(tex, i)
+            name = word.group(1) if word else tex[i + 1 : i + 2]
+            after = word.end() if word else i + 2
+            if name == "(" and _math_end(tex, after, "\\)") is not None:
+                end = _math_end(tex, after, "\\)")
+                out.append(_MATH.format(escape(tex[after:end].strip(), quote=False)))
+                i = end + 2
+            elif name in _ACCENTS:
+                argument, i = _argument(tex, after)
+                out.append(_accented(_ACCENTS[name], argument))
+            elif not word:
+                out.append(escape(_CONTROL_SYMBOLS.get(name, name), quote=False))
+                i = after
+            elif name in _STYLES:
+                argument, i = _argument(tex, after)
+                out.append("<{0}>{1}</{0}>".format(_STYLES[name], tex_to_html(argument)))
+            elif name in _DECLARATIONS:
+                # ここは `{…}` の中身なので，残りの全てが，この命令の効く範囲
+                out.append("<{0}>{1}</{0}>".format(_DECLARATIONS[name], tex_to_html(tex[after:])))
+                i = n
+            else:
+                out.append(escape(_SYMBOLS.get(name, ""), quote=False))
+                i = after
+        elif c == "{":
+            inner, i = _argument(tex, i)
+            out.append(tex_to_html(inner))
+        elif c == "}":
+            i += 1  # 対の無い `}` は捨てる
+        else:
+            for written, shown in _LIGATURES:
+                if tex.startswith(written, i):
+                    out.append(shown)
+                    i += len(written)
+                    break
+            else:
+                out.append(escape(c, quote=False))
+                i += 1
+    return "".join(out)
+
+
+def _math_end(tex, start, mark):
+    r"""数式を閉じる印（`$` など）の位置．`\$` のように逃がした字は飛ばす．無ければ `None`"""
+    i = start
+    while i < len(tex):
+        if tex.startswith(mark, i):
+            return i
+        i += 2 if tex[i] == "\\" else 1
+    return None
+
+
+def _argument(tex, i):
+    r"""`i` から，命令の引数を 1 つ取る：`{…}` の中身か，命令 1 つ（`\i`）か，1 字．`(引数, 次の位置)` を返す"""
+    while i < len(tex) and tex[i] == " ":
+        i += 1
+    if tex.startswith("{", i):
+        depth, j = 0, i
+        while j < len(tex):
+            if tex[j] == "\\":
+                j += 2  # `\{` `\}` は数えない
+                continue
+            depth += (tex[j] == "{") - (tex[j] == "}")
+            j += 1
+            if depth == 0:
+                return tex[i + 1 : j - 1], j
+        return tex[i + 1 :], len(tex)
+    word = _WORD.match(tex, i)
+    if word:
+        return tex[i : word.end()], word.end()
+    return tex[i : i + 1], i + 1
+
+
+def _accented(mark, argument):
+    """アクセントの命令の引数（LaTeX）に，符号を重ねた文字（HTML）"""
+    base = unescape(tex_to_html(argument))
+    # 点の無い ı・ȷ（`\i` `\j`）は，アクセントを重ねる為の書き方．í・ĵ にする
+    base = {"ı": "i", "ȷ": "j"}.get(base[:1], base[:1]) + base[1:]
+    return escape(unicodedata.normalize("NFC", base[:1] + mark + base[1:]) if base else "", quote=False)
