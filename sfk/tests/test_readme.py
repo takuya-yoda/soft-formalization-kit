@@ -16,6 +16,7 @@ README を書く時の決まり（このテストが頼る物）
   `/tmp/` の下に書く．テストは，この 2 つを一時フォルダの中の物に読み替えて打つ
 - 絶対の経路は，`/tmp/` の下の物の他に書かない（書くと，テストは打たずに失敗する）
 """
+import hashlib
 import os
 import re
 import shlex
@@ -192,6 +193,12 @@ class Walk:
         """節の中の ```sh の塊を，書かれた順に打つ．塊ごとの標準出力の一覧を返す"""
         return [self.run(block, cwd) for block in fenced(body, "sh")]
 
+    def example(self):
+        """配布元の例題（モジュールの根の中，文献のファイル，設定）の，根からの相対の経路 → 中身の SHA-256"""
+        files = [file for file in (self.origin / "modules").rglob("*") if file.is_file()]
+        files += [self.origin / "refs.bib", self.origin / "sfk.toml"]
+        return {file.relative_to(self.origin).as_posix(): hashlib.sha256(file.read_bytes()).hexdigest() for file in files}
+
     def leftovers(self):
         """一時の置き場に残っている物"""
         return sorted(entry.name for entry in self.tmp.iterdir())
@@ -208,30 +215,45 @@ class 書いてある命令(unittest.TestCase):
         # 要る物：版を確かめる命令
         self.assertTrue(walk.run_section(body["要る物"], target.root))
 
-        # 導入：空のリポジトリに，道具と案内ファイルだけが置かれ，一時の置き場は残らない
+        # 導入：リポジトリに，道具と案内ファイルと例題だけが置かれ，一時の置き場は残らない．既に在る物は変わらない
+        mine = {".claude/settings.json": "{}\n", "README.md": "利用者の物\n"}
+        for path, content in mine.items():
+            target.write(path, content)
+        before = {path: digest for path, digest in target.hashes().items() if not path.startswith(".git/")}
         self.assertTrue(walk.run_section(body["導入"], target.root))
-        placed = [path for path in target.files() if not path.startswith(".git/")]
+        placed = {path: digest for path, digest in target.hashes().items() if not path.startswith(".git/")}
+        self.assertEqual({path: placed[path] for path in before}, before)
         self.assertIn("sfk/manifest.json", placed)
-        self.assertEqual([path for path in placed if not path.startswith("sfk/")], sorted(GUIDES))
+        example = walk.example()
+        outside = {path: digest for path, digest in placed.items() if not path.startswith("sfk/") and path not in before}
+        expected = dict(example)
+        expected.update({guide: placed[guide] for guide in GUIDES})
+        self.assertEqual(outside, expected)
         self.assertEqual(walk.leftovers(), [])
+        # 導入の節が挙げる「置かれる物」は，実際に置かれた物（根の直下の名前と，案内ファイル）と同じ
+        tops = {path.split("/")[0] + ("/" if "/" in path else "") for path in example} | {"sfk/"} | set(GUIDES)
+        listed = set(re.findall(r"(?m)^\| `([^`]+)` \|", body["導入"].split("### 置かれる物")[1].split("###")[0]))
+        self.assertEqual(listed, tops)
 
-        # 例題の依存図を見る：窓口を clone した所で，依存図が出来る
-        outputs = walk.run_section(body["例題の依存図を見る"], walk.home)
+        # 例題の依存図を見る：導入したリポジトリで，例題の依存図が出来る
+        outputs = walk.run_section(body["例題の依存図を見る"], target.root)
         self.assertTrue(outputs)
-        clone = walk.home / walk.origin.name
-        self.assertTrue((clone / "sfk" / "out" / "graph.html").is_file())
+        self.assertIn("sfk/out/graph.html", target.files("sfk/out"))
         # README が写している件数の行は，実際に出る行と同じ
         counts = [line for line in "".join(outputs).splitlines() if line.startswith("モジュール ")]
         self.assertTrue(counts, outputs)
         self.assertIn(counts[-1], body["例題の依存図を見る"])
+        examples = target.run("check", "--json").json["counts"]["modules"]
 
-        # 自分のモジュールを書く：雛形から作ったモジュールが読まれ，誤りが無く，依存図が出来る
+        # 自分のモジュールを書く：雛形から作ったモジュールが，例題の隣で読まれ，誤りが無く，依存図が出来る
         self.assertTrue(walk.run_section(body["自分のモジュールを書く"], target.root))
         check = target.run("check", "--json")
         self.assertEqual(check.code, 0, check)
-        self.assertEqual((check.json["counts"]["modules"], check.json["counts"]["errors"]), (1, 0), check)
+        self.assertEqual((check.json["counts"]["modules"], check.json["counts"]["errors"]), (examples + 1, 0), check)
         self.assertIn("sfk/out/graph.html", target.files("sfk/out"))
         modules = target.hashes("modules")
+        # 例題のモジュールは，そのまま残っている
+        self.assertEqual({path: modules[path] for path in example if path in modules}, {path: digest for path, digest in example.items() if path.startswith("modules/")})
 
         # 設定で変える：表示を写した sfk.toml が出来て，読める
         self.assertTrue(walk.run_section(body["設定で変える"], target.root))
@@ -252,8 +274,9 @@ class 書いてある命令(unittest.TestCase):
         self.assertEqual((target.hashes("modules"), target.hashes()["sfk.toml"]), (modules, settings))
         walk.run(blocks[1], target.root)
         left = {path: digest for path, digest in target.hashes().items() if not path.startswith(".git/")}
-        expected = dict(modules)
+        expected = dict(modules, **before)
         expected["sfk.toml"] = settings
+        expected["refs.bib"] = example["refs.bib"]
         self.assertEqual(left, expected)
 
     def test_設定を写す命令は_既に在る設定を失わない(self):
@@ -265,6 +288,29 @@ class 書いてある命令(unittest.TestCase):
         config = walk.target.run("config", "--json")
         self.assertEqual(config.code, 0, config)
         self.assertEqual(config.json["config"]["title"], "私の依存図", config)
+
+    def test_文献のファイルを移す手順は_書いた通りに通る(self):
+        body = sections(readme())
+        walk = Walk(self)
+        target = walk.target
+        walk.run_section(body["導入"], target.root)
+        # 手順が挙げる設定の行と，動かす先
+        (block,) = [block.strip() for block in fenced(body["設定で変える"], "toml")]
+        found = re.fullmatch(r'bib = "([^"]+)"', block)
+        self.assertTrue(found, block)
+        moved = found.group(1)
+        self.assertIn("`refs.bib` を，`{}` に動かす".format(moved), body["設定で変える"])
+        # 動かしただけでは，設定の誤りで止まる
+        target.path(moved).parent.mkdir(parents=True)
+        target.path("refs.bib").rename(target.path(moved))
+        self.assertEqual(target.run("check", "--json").code, 2)
+        # 設定の行を直すと，例題が，前と同じく誤りなしで通る
+        settings = target.read("sfk.toml")
+        self.assertEqual(settings.count('bib = "refs.bib"'), 1, settings)
+        target.write("sfk.toml", settings.replace('bib = "refs.bib"', block))
+        check = target.run("check", "--json")
+        self.assertEqual(check.code, 0, check)
+        self.assertEqual((check.json["counts"]["errors"], check.json["counts"]["warnings"]), (0, 0), check)
 
     def test_テストの打ち方は_このテストの在るフォルダを指す(self):
         blocks = fenced(sections(readme())["道具を直す"], "sh")

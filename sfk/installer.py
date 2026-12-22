@@ -2,9 +2,11 @@
 
 道具が利用者のリポジトリに書くのは，`sfk/` と案内ファイル 2 つだけである．どれを書くかは
 目録（`manifest.py`）が決め，止まる条件は，全てこのファイルの中に在る．
+利用者が `install --example` と頼んだ時だけ，配布元の例題も置く．置いた例題は，利用者の物になる
+（目録に載せないので，`update` と `uninstall` は触れない）．
 サブコマンドのファイル（`commands/install.py`）は，ここを呼んで結果を文にするだけである
 
-- `install(配布元の根, 導入先)`：目録に載った物と目録を，導入先に写す
+- `install(配布元の根, 導入先, 例題も置くか)`：目録に載った物と目録を，導入先に写す
 - `update(配布元の根, 導入先, …)`：導入先の道具の物を，配布元の版に差し替える
 - `uninstall(根, …)`：その根の道具の物（目録に載った物，目録，道具が作った出力，Python の
   キャッシュ）を消す．既定は試行で，消す物の一覧を返すだけ
@@ -35,12 +37,13 @@ import output
 from common import Stop
 
 
-def install(source, target):
+def install(source, target, example=False):
     """配布元の根 `source` の道具を，導入先 `target` に置く
 
     置くのは，配布元の目録に載った物（`sfk/` の中のファイルと案内ファイル）と，目録．
+    `example` が真の時は，配布元の例題（下の `_example`）も置く．
     止まる時は，導入先に何も残さない．返すのは，導入先の絶対の経路と，書いた経路
-    （導入先からの相対）の名前順の一覧
+    （導入先からの相対）の名前順の一覧と，そのうちの例題の経路の一覧（置かない時は空）
     """
     source = Path(source).resolve()
     manifest = manifests.read(source)
@@ -52,10 +55,11 @@ def install(source, target):
     target = _target_folder(source, target)
     _stop_if_source_differs(source, manifest)
     _stop_if_occupied(target, manifest)
+    examples = _example(source, target) if example else []
     # 書き込みを止められ易い案内ファイルを先に，導入が済んだ印になる目録を最後に書く
-    paths = list(manifest["guides"]) + sorted(manifest["files"]) + [manifests.MANIFEST]
+    paths = list(manifest["guides"]) + sorted(manifest["files"]) + examples + [manifests.MANIFEST]
     _place(source, target, paths)
-    return {"target": str(target), "written": sorted(paths)}
+    return {"target": str(target), "written": sorted(paths), "example": examples}
 
 
 def _target_folder(source, target, hint="道具を入れるリポジトリの根を指してください"):
@@ -84,19 +88,23 @@ def _stop_if_source_differs(source, manifest):
         )
 
 
-def _stop_if_occupied(target, manifest):
-    """導入先に，道具が書く経路の物が既に在る時は止まる"""
+def _occupied(target, paths):
+    """`paths`（導入先の根からの相対）のうち，置けない物について，塞いでいる経路を返す．
+    塞いでいるのは，経路そのものに在る物か，途中の経路に在る，フォルダでない物である"""
     existing = []
-    if os.path.lexists(str(target / manifests.TOOL_DIR)):
-        existing.append(manifests.TOOL_DIR)
-    for guide in manifest["guides"]:
-        parts = guide.split("/")
+    for relative in paths:
+        parts = relative.split("/")
         for depth in range(1, len(parts) + 1):
             path = target.joinpath(*parts[:depth])
-            # 案内ファイルの経路そのものに物が在るか，途中の経路がフォルダでない
             if os.path.lexists(str(path)) and (depth == len(parts) or not path.is_dir()):
                 existing.append("/".join(parts[:depth]))
                 break
+    return existing
+
+
+def _stop_if_occupied(target, manifest):
+    """導入先に，道具が書く経路の物が既に在る時は止まる"""
+    existing = _occupied(target, [manifests.TOOL_DIR] + list(manifest["guides"]))
     if existing:
         raise Stop(
             "導入先に，道具が置く経路の物が既に在ります：{}．何も書いていません．"
@@ -105,6 +113,48 @@ def _stop_if_occupied(target, manifest):
             ),
             data={"existing": existing},
         )
+
+
+def _example(source, target):
+    """配布元の例題の経路（根からの相対）を，名前順で返す．置けない時は止まる
+
+    例題は，配布元の設定（`sfk.toml`．無ければ既定値）が指すモジュールの根の中の全てのファイルと，
+    設定が指す文献のファイル，設定そのものである．Python のキャッシュとリンクは，例題にしない．
+    導入先に，モジュールの根・文献のファイル・設定と同じ経路の物が在る時は，利用者の物に
+    混ぜない為に，止まる
+    """
+    settings = configs.load(source)
+    roots = [settings.modules] + ([settings.bib] if settings.bib is not None else [])
+    outside = [str(path) for path in roots if source not in path.resolve().parents]
+    if outside:
+        raise Stop(
+            "配布元の設定が，配布元の外を指しています：{}．例題を置けません．何も書いていません".format(
+                "，".join(outside)
+            )
+        )
+    found = []
+    for folder, folders, names in os.walk(str(settings.modules)):
+        folders[:] = [name for name in folders if name != "__pycache__"]
+        found += [Path(folder) / name for name in names if not name.endswith(".pyc")]
+    found = sorted(file.relative_to(source).as_posix() for file in found if file.is_file() and not file.is_symlink())
+    if not found:
+        raise Stop(
+            "配布元に例題が有りません（モジュールの根 {} にファイルが無い）．何も書いていません．"
+            "例題を置かずに道具だけを入れる時は，`--example` を外して打ち直してください".format(settings.modules)
+        )
+    places = [settings.modules.relative_to(source).as_posix()]
+    for file in (settings.bib, settings.file):
+        if file is not None and file.is_file() and not file.is_symlink():
+            places.append(file.relative_to(source).as_posix())
+            found.append(places[-1])
+    existing = _occupied(target, places)
+    if existing:
+        raise Stop(
+            "導入先に，例題が置く経路の物が既に在ります：{}．何も書いていません．"
+            "例題を置かずに道具だけを入れる時は，`--example` を外して打ち直してください".format("，".join(existing)),
+            data={"existing": existing},
+        )
+    return sorted(found)
 
 
 def _place(source, target, paths):

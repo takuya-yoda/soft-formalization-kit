@@ -278,6 +278,196 @@ class 導入が止まる時(unittest.TestCase):
         self.assertIn(str(target.root), run.json["reason"], run)
 
 
+# 配布元の例題に見立てた物（根からの相対の経路 → 中身）．設定が，文献のファイルを指す
+EXAMPLE = {
+    "modules/甲/甲.md": "# 甲\n",
+    "modules/甲/図.png": b"\x89PNG",
+    "modules/乙/乙.md": "# 乙\n",
+    "refs.bib": "@book{key, title = {題}}\n",
+    "sfk.toml": 'bib = "refs.bib"\n',
+}
+
+
+def with_example(case, example=None):
+    """例題を持つ配布元（窓口のリポジトリを clone した物の代わり）"""
+    source = distribution(case)
+    for path, content in (EXAMPLE if example is None else example).items():
+        source.write(path, content)
+    return source
+
+
+class 例題も置く導入(unittest.TestCase):
+    """`install --example`：道具と案内ファイルに加えて，配布元の例題（モジュールの根の中，文献のファイル，設定）を置く"""
+
+    def test_道具と案内ファイルと例題を_導入先に置く(self):
+        source = with_example(self)
+        target = Repo(self, tool=False)
+        run = source.run("install", "--example", target.root, "--json")
+        self.assertEqual(run.code, 0, run)
+        self.assertIs(run.json["ok"], True, run)
+        # 導入先は，配布元と同じ中身になる
+        self.assertEqual(target.hashes(), source.hashes())
+        self.assertEqual(run.json["written"], sorted(source.hashes()), run)
+        self.assertEqual(run.json["example"], sorted(EXAMPLE), run)
+        # 置かれた道具が，置かれた例題を読む
+        check = target.run("check", "--json")
+        self.assertEqual(check.json["counts"]["modules"], 2, check)
+
+    def test_付けなければ_例題は置かず_置いた例題の一覧は空(self):
+        source = with_example(self)
+        target = Repo(self, tool=False)
+        run = source.run("install", target.root, "--json")
+        self.assertEqual(run.code, 0, run)
+        self.assertEqual(run.json["example"], [], run)
+        self.assertEqual([path for path in target.files() if path in EXAMPLE], [])
+
+    def test_利用者のリポジトリに在る物は_変えない(self):
+        source = with_example(self)
+        target = Repo(self, tool=False)
+        mine = {
+            "README.md": "利用者の物\n",
+            "CLAUDE.md": "利用者の物\n",
+            ".claude/settings.json": "{}\n",
+            ".claude/skills/別のスキル/SKILL.md": "利用者の物\n",
+            ".agents/skills/別のスキル/SKILL.md": "利用者の物\n",
+            "src/modules/x.py": "x = 1\n",
+        }
+        for path, content in mine.items():
+            target.write(path, content)
+        before = target.hashes()
+        run = source.run("install", "--example", target.root, "--json")
+        self.assertEqual(run.code, 0, run)
+        after = target.hashes()
+        self.assertEqual({path: after[path] for path in before}, before)
+        self.assertEqual(sorted(set(after) - set(before)), run.json["written"])
+        self.assertEqual(run.json["written"], sorted(source.hashes()), run)
+
+    def test_人向けには_置いた例題と_依存図の作り方を言う(self):
+        source = with_example(self)
+        target = Repo(self, tool=False)
+        run = source.run("install", "--example", target.root)
+        self.assertEqual((run.code, run.stderr), (0, ""), run)
+        for word in ("例題", "modules/", "refs.bib", "sfk.toml", "python3 sfk graph"):
+            self.assertIn(word, run.stdout, run)
+        # 例題を置かない時は，例題に触れない
+        plain = source.run("install", Repo(self, tool=False).root)
+        self.assertNotIn("例題", plain.stdout, plain)
+
+    def test_設定が指す_モジュールの根と文献のファイルを置く(self):
+        example = {
+            "notes/モジュール/甲/甲.md": "# 甲\n",
+            "文献/all.bib": "",
+            "sfk.toml": 'modules = "notes/モジュール"\nbib = "文献/all.bib"\n',
+            "modules/これは例題でない.md": "x\n",
+        }
+        source = with_example(self, example)
+        target = Repo(self, tool=False)
+        run = source.run("install", "--example", target.root, "--json")
+        self.assertEqual(run.code, 0, run)
+        self.assertEqual(run.json["example"], ["notes/モジュール/甲/甲.md", "sfk.toml", "文献/all.bib"], run)
+        self.assertFalse(target.path("modules").exists())
+
+    def test_設定が無い配布元からは_既定のモジュールの根だけを置く(self):
+        source = with_example(self, {"modules/甲/甲.md": "# 甲\n", "refs.bib": ""})
+        target = Repo(self, tool=False)
+        run = source.run("install", "--example", target.root, "--json")
+        self.assertEqual(run.code, 0, run)
+        self.assertEqual(run.json["example"], ["modules/甲/甲.md"], run)
+
+    def test_Python_のキャッシュは置かない(self):
+        source = with_example(self)
+        source.write("modules/甲/__pycache__/plot.cpython-39.pyc", b"\x00")
+        source.write("modules/甲/stray.pyc", b"\x00")
+        target = Repo(self, tool=False)
+        run = source.run("install", "--example", target.root, "--json")
+        self.assertEqual(run.code, 0, run)
+        self.assertEqual(run.json["example"], sorted(EXAMPLE), run)
+
+    def test_置いた例題は_削除の後も残る(self):
+        source = with_example(self)
+        target = Repo(self, tool=False)
+        self.assertEqual(source.run("install", "--example", target.root).code, 0)
+        run = target.run("uninstall", "--apply", "--json")
+        self.assertEqual(run.code, 0, run)
+        self.assertEqual(target.files(), sorted(EXAMPLE))
+
+
+class 例題も置く導入が止まる時(unittest.TestCase):
+    """どの時も，終了コード 2 で，導入先に何も書かない（道具も置かない）"""
+
+    def stopped_install(self, source, target):
+        """打つ前後で導入先が変わらない事を確かめて，打った結果を返す"""
+        before, folders_before = target.hashes(), folders(target)
+        run = source.run("install", "--example", target.root, "--json")
+        self.assertEqual(run.code, 2, run)
+        self.assertEqual(run.json["command"], "install", run)
+        self.assertIs(run.json["ok"], False, run)
+        self.assertEqual((target.hashes(), folders(target)), (before, folders_before), run)
+        return run
+
+    def test_導入先に_例題が置く経路の物が既に在る(self):
+        cases = [
+            ("modules/利用者のモジュール/利用者のモジュール.md", ["modules"]),  # モジュールの根が在る
+            ("modules", ["modules"]),  # 同じ名前のファイルが在る
+            ("refs.bib", ["refs.bib"]),
+            ("sfk.toml", ["sfk.toml"]),
+        ]
+        source = with_example(self)
+        for path, existing in cases:
+            with self.subTest(path=path):
+                target = Repo(self, tool=False)
+                target.write(path, "利用者の物\n")
+                run = self.stopped_install(source, target)
+                self.assertEqual(run.json["existing"], existing, run)
+                self.assertIn(existing[0], run.json["reason"], run)
+                # 例題なしで入れる道を言う
+                self.assertIn("--example", run.json["reason"], run)
+
+    def test_在った経路は_全て言う(self):
+        source = with_example(self)
+        target = Repo(self, tool=False)
+        for path in ("modules/x.md", "refs.bib", "sfk.toml"):
+            target.write(path, "利用者の物\n")
+        run = self.stopped_install(source, target)
+        self.assertEqual(run.json["existing"], ["modules", "refs.bib", "sfk.toml"], run)
+
+    def test_途中の経路が_フォルダでない(self):
+        example = {"notes/モジュール/甲/甲.md": "# 甲\n", "sfk.toml": 'modules = "notes/モジュール"\n'}
+        source = with_example(self, example)
+        target = Repo(self, tool=False)
+        target.write("notes", "利用者の物\n")
+        run = self.stopped_install(source, target)
+        self.assertEqual(run.json["existing"], ["notes"], run)
+
+    def test_配布元に例題が無い(self):
+        target = Repo(self, tool=False)
+        for example in ({}, {"sfk.toml": ""}, {"modules/__pycache__/x.pyc": b"\x00"}):
+            with self.subTest(example=sorted(example)):
+                run = self.stopped_install(with_example(self, example), target)
+                self.assertIn("例題", run.json["reason"], run)
+
+    def test_配布元の設定が_配布元の外を指す(self):
+        target = Repo(self, tool=False)
+        for settings in ('modules = "../外"\n', 'bib = "../外.bib"\n'):
+            with self.subTest(settings=settings):
+                source = with_example(self, dict(EXAMPLE, **{"sfk.toml": settings}))
+                source.write("../外/甲/甲.md", "# 甲\n")
+                source.write("../外.bib", "")
+                run = self.stopped_install(source, target)
+                self.assertIn("例題", run.json["reason"], run)
+
+    def test_配布元の設定が読めない(self):
+        source = with_example(self, dict(EXAMPLE, **{"sfk.toml": "知らない項目 = 1\n"}))
+        self.stopped_install(source, Repo(self, tool=False))
+
+    def test_道具が置く経路の物が在る時は_例題も置かない(self):
+        source = with_example(self)
+        target = Repo(self, tool=False)
+        target.write("sfk/利用者の物.txt", "x")
+        run = self.stopped_install(source, target)
+        self.assertEqual(run.json["existing"], ["sfk"], run)
+
+
 class 案内ファイルとスキルの本文(unittest.TestCase):
     def setUp(self):
         self.target = Repo(self, tool=False)
