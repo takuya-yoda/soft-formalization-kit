@@ -219,9 +219,16 @@ ul.ver .date { color: var(--ink-3); font-size: 12px; font-variant-numeric: tabul
 ul.ver li.stale { flex-wrap: wrap; }
 ul.ver li.stale .dot { opacity: .35; }
 ul.ver .chg { font-size: 12px; color: var(--ink-2); border: 1px solid var(--line); border-radius: 999px; padding: 0 8px; }
+/* ファイルを引く行（方法の中の `経路` がリンクになる行）．リンクの見た目は添付と同じ．方法が長くなるので，折り返せる様にする：
+   丸印は左に残し，方法は 1 行目の幅いっぱいまで使い，入り切らない検証者と日付は，方法の頭に揃えて次の行へ送る．
+   古い検証レポートには，リンクの直ぐ後ろに，その旨を添える（行の末尾の，印が食い違う旨とは別） */
+ul.ver li.linked { flex-wrap: wrap; align-items: baseline; row-gap: 2px; padding-left: 23px; }
+ul.ver li.linked .dot { margin-left: -21px; }
+ul.ver li.linked .how { min-width: 0; max-width: 100%; }
+ul.ver .how .chg { margin-left: 6px; white-space: nowrap; }
 .att { margin: 0 0 14px; }
 .att .lab { font-weight: 600; }
-.att a, .refs a { color: var(--link); text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; font-size: 13px; }
+.att a, .refs a, ul.ver a { color: var(--link); text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; font-size: 13px; }
 ul.refs { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 12px; }
 .refs .links { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; margin-top: 2px; }
 .refs code { font: 11px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink-3); }
@@ -311,6 +318,23 @@ function renderMath(root) {
 function md(text, opts) { return window.sfkMarkdown ? sfkMarkdown.render(text, opts) : esc(text); }
 // 要約は，図・前提の札・詳細の題に出るので，先に HTML にしておく
 for (const b of D.modules) b.summary = md(b.summary, { inline: true, images: b.images });
+// 検証の行の方法：書かれた文字のまま出す．行が引くファイル（v.files．方法の中に `経路` と書かれた物）の所だけを，
+// リンクに置き換える．ファイルが無い物は，その旨を出す．検証の後に検証の資料が変わった検証レポート（outdated）には，
+// リンクの後ろに，その旨を添える（確度には関わらない．検証の印が食い違う行の「検証の後に内容が変わった」とは別）
+function methodHtml(v) {
+  const files = new Map((v.files || []).map(f => [f.name, f]));
+  return v.method.split(/(`[^`]+`)/).map((part, i) => {
+    const f = i % 2 ? files.get(part.slice(1, -1)) : null;
+    if (!f) return esc(part);
+    if (f.href == null) return `<span class="none">${esc(f.name)}（ファイルが無い）</span>`;
+    return `<a href="${esc(f.href)}" target="_blank" rel="noopener">${esc(f.name)}</a>` + (f.outdated ? `<span class="chg">検証の後に，検証の資料が変わった</span>` : "");
+  }).join("");
+}
+// 検証の行の class：印が食い違う行は stale，ファイルを引く行は linked
+function rowClass(v) {
+  const names = [v.stale ? "stale" : "", v.files && v.files.length ? "linked" : ""].filter(Boolean);
+  return names.length ? ` class="${names.join(" ")}"` : "";
+}
 function dot(level, tag) { const l = levelOf(level); return `<${tag || "span"} class="dot" style="--lv:var(--l${l.level})" title="確度：${esc(l.name)}"></${tag || "span"}>`; }
 
 // 上流：前提を辿って着く全てのモジュール
@@ -745,7 +769,7 @@ function showDetail(keep) {
   }).join("") + `</ul>` : `<span class="none">なし</span>`;
   const ver = D.vkinds.map(k => {
     const rows = b.verification[k.key].length
-      ? b.verification[k.key].map(v => `<li${v.stale ? ` class="stale"` : ""}>${dot(v.level)}<span>${esc(v.method)}</span><span class="who">${esc(v.who)}</span>${v.date ? `<span class="date">${esc(v.date)}</span>` : ""}${v.stale ? `<span class="chg">検証の後に内容が変わった</span>` : ""}</li>`).join("")
+      ? b.verification[k.key].map(v => `<li${rowClass(v)}>${dot(v.level)}<span class="how">${methodHtml(v)}</span><span class="who">${esc(v.who)}</span>${v.date ? `<span class="date">${esc(v.date)}</span>` : ""}${v.stale ? `<span class="chg">検証の後に内容が変わった</span>` : ""}</li>`).join("")
       : `<li>${dot(0)}<span>${esc(levelOf(0).name)}</span></li>`;
     return `<section class="sub"><h3>${esc(k.name)}</h3><ul class="ver">${rows}</ul></section>`;
   }).join("");

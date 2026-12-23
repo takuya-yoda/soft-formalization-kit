@@ -55,6 +55,7 @@ ARGPARSE_MESSAGES = [
     (r"unrecognized arguments: (.*)", "知らない引数：{}"),
     (r"the following arguments are required: (.*)", "要る引数が有りません：{}"),
     (r"argument (.*): expected one argument", "{} には，値が 1 つ要ります"),
+    (r"argument (.*): expected at least one argument", "{} には，値が 1 つ以上要ります"),
     (r"argument (.*): ignored explicit argument (.*)", "{} は，値を取りません：{}"),
     (r"argument (.*): invalid choice: (.*) \(choose from (.*)\)", "{} に {} は選べません．選べるのは {}"),
 ]

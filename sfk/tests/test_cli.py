@@ -10,15 +10,15 @@ from support import Repo, run_cli
 class 版の表示(unittest.TestCase):
     def test_版を出して終了コード_0_で終わる(self):
         run = Repo(self).run("--version")
-        self.assertEqual((run.code, run.stdout), (0, "1.0.0\n"), run)
+        self.assertEqual((run.code, run.stdout), (0, "1.1.0\n"), run)
 
     def test_json_を付けると_版を共通の欄で出す(self):
         run = Repo(self).run("--version", "--json")
         self.assertEqual(run.code, 0, run)
-        self.assertEqual(run.json, {"command": None, "version": "1.0.0", "ok": True}, run)
+        self.assertEqual(run.json, {"command": None, "version": "1.1.0", "ok": True}, run)
 
 
-SUBCOMMANDS = ["check", "graph", "stamp", "config", "install", "update", "uninstall"]
+SUBCOMMANDS = ["check", "graph", "stamp", "verify", "record", "config", "install", "update", "uninstall"]
 
 
 def has_japanese(text):
@@ -37,7 +37,7 @@ def summaries(help_text):
 
 
 class 入口の説明(unittest.TestCase):
-    def test_7_つのサブコマンドを_1_行の日本語の説明と共に出す(self):
+    def test_9_つのサブコマンドを_1_行の日本語の説明と共に出す(self):
         run = Repo(self).run("--help")
         self.assertEqual(run.code, 0, run)
         found = summaries(run.stdout)
@@ -72,7 +72,7 @@ class 入口の説明(unittest.TestCase):
                 plain = repo.run(*[a for a in argv if a != "--json"])
                 self.assertTrue(has_japanese(plain.stdout), plain)
                 self.assertEqual(
-                    run.json, {"command": command, "version": "1.0.0", "ok": True, "help": plain.stdout}, run
+                    run.json, {"command": command, "version": "1.1.0", "ok": True, "help": plain.stdout}, run
                 )
 
     def test_端末の文字コードの設定に依らず_UTF_8_で出す(self):
@@ -172,7 +172,7 @@ class 道具が動かなかった時(unittest.TestCase):
         """終了コード 2 で，標準出力が JSON 1 つ（共通の欄と，理由の文）である事を確かめる"""
         self.assertEqual(run.code, 2, run)
         self.assertEqual(run.json["command"], command, run)
-        self.assertEqual(run.json["version"], "1.0.0", run)
+        self.assertEqual(run.json["version"], "1.1.0", run)
         self.assertIs(run.json["ok"], False, run)
         self.assertTrue(has_japanese(run.json["reason"]), run)
 

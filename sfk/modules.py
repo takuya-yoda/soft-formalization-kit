@@ -12,6 +12,12 @@
 
 モジュールの根が無い時は，`Stop` を投げる（終了コード 2）．読むだけで，何も書かない
 
+名指されたモジュールを引く入口が，もう 1 つ在る．モジュールを名前で受けるサブコマンド（`stamp` `verify` `record`）
+が使う．名指された名前のモジュールが無い時の止まり方は，ここの 1 か所に在る
+
+    by_name = modules.by_name(found.modules, ["甲", "乙"])   名前 → `Module` の辞書（全てのモジュール）．
+                                                            名指した名前に，無い物が在れば `Stop`
+
 読み方
 
 - モジュールの根の直下のフォルダで，モジュール名と同じ名前の `.md`（正本）を持つ物を，
@@ -58,6 +64,7 @@ class Module:
     - `title`：見出し 1（無ければ `None`）
     - `sections`：節の名前 → 生の中身（前後の空行を除いた文字列）．書式が定める節のうち，
       在った物だけを持つ．同じ節が 2 つ在る時は，先の物
+    - `unknown`：書式に無い節の一覧．1 つが `(節の名前, 生の中身)`．書かれた順．同じ名前の節が 2 つ在れば，両方を持つ
     - `attribute`：属性（書かれた通りの文字列．設定に在るとは限らない）
     - `summary`：要約（無ければ空の文字列）
     - `premises`：前提の一覧（下の `Premise`）．書かれた順
@@ -86,6 +93,7 @@ class Module:
         self.prefix = prefix
         self.title = None
         self.sections = {}
+        self.unknown = []
         self.attribute = ""
         self.summary = ""
         self.premises = []
@@ -159,6 +167,20 @@ def read(cfg):
         _read_module(module, cfg, findings)
         modules.append(module)
     return Reading(modules, sorted(skipped), findings)
+
+
+def by_name(modules, names):
+    """モジュールの一覧 `modules` を，名前 → `Module` の辞書にして返す．名指された名前 `names` に，
+    無い名前が在れば `Stop`（終了コード 2．`--json` の `unknown` の欄に，無かった名前の一覧．書かれた順）"""
+    found = {module.name: module for module in modules}
+    unknown = [name for name in dict.fromkeys(names) if name not in found]
+    if unknown:
+        raise Stop(
+            "モジュールが有りません：{}．モジュール名は，正本のファイル名から .md を除いた物です．"
+            "在るモジュールの名前は，名前を書かずに `python3 sfk stamp` と打つと並びます".format("，".join(unknown)),
+            data={"unknown": unknown},
+        )
+    return found
 
 
 # ---- 節を読む補助．確度の部品と文献の部品も使う ----
@@ -268,7 +290,15 @@ def image_file(folder, name):
     return None
 
 
-# ---- 添付の経路を見る補助．添付の頁の部品も使う ----
+# ---- 添付の経路を見る補助．添付の頁の部品と，行が引くファイルの部品も使う ----
+
+
+def quoted(text):
+    """文の中の，バッククォートで囲んだ名前の一覧．書かれた順で，書かれた通りの文字列
+
+    添付の行のファイル名と，検証の行の方法の中の経路を，同じ読み方で読む為の入口である
+    """
+    return _REFERENCE.findall(text)
 
 
 def is_under_root(cfg, folder, name):
@@ -339,6 +369,7 @@ def _read_module(module, cfg, findings):
     for name, body in sections:
         if name not in SECTIONS:
             findings.append(codes.SECTION_UNKNOWN.at(module, section=name))
+            module.unknown.append((name, body))
         elif name in module.sections:
             findings.append(codes.SECTION_DUPLICATE.at(module, section=name))
         else:

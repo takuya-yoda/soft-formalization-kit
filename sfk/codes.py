@@ -289,6 +289,35 @@ VERIFICATION_STALE = _code(
     "この行は確度に数えていません．今の内容を確かめ直してから，行の日付と印を書き換えてください"
     "（今の印は `python3 sfk stamp {name}` でも表示できます）",
 )
+VERIFICATION_FILE_MISSING = _code(
+    WARNING,
+    "verification-file-missing",
+    "節「{section}」の行が引くファイルが有りません：`{name}`．検証の行の方法の中の，バッククォートで囲んだ所は，"
+    "モジュールのフォルダからの相対の経路として読みます．この行は，今まで通り確度に数えています．"
+    "ファイルを置くか，経路を直してください．ファイルを指す語でなければ，バッククォートを外してください",
+)
+VERIFICATION_FILE_OUTSIDE_MODULES = _code(
+    WARNING,
+    "verification-file-outside-modules",
+    "節「{section}」の行が引くファイル `{name}` が，絶対の経路か，`..` でモジュールの根の外へ出る経路で書かれています．"
+    "ファイルは，モジュールのフォルダの中に置いて，そこからの相対の経路で書いてください．"
+    "依存図の頁は，この経路をそのまま持つので，出力先を公開すると，頁からフォルダの階層が読めます",
+)
+VERIFICATION_REPORT_OUTDATED = _code(
+    INFO,
+    "verification-report-outdated",
+    "節「{section}」の行が引く検証レポート（`{name}`）の後に，検証の資料が変わりました．"
+    "検証レポートの指紋 {then} が，今の検証の資料の指紋 {now} と食い違います．検証レポートは，変わる前の内容"
+    "（このモジュールの属性・要約・前提・導出・主張・文献の節，上流のモジュールの主張，引いた文献の項目，"
+    "本文に貼った画像）の記録です．行の確度への数え方は，変えていません．今の内容を確かめ直す時は，"
+    "自動検証を打ち直してください（`python3 sfk verify {target}`）",
+)
+VERIFICATION_REPORT_UNCHECKED = _code(
+    INFO,
+    "verification-report-unchecked",
+    "節「{section}」の行が引く検証レポート（`{name}`）が，今の検証の資料の記録かを，確かめられませんでした．"
+    "今の検証の資料の指紋を作れません：{why}",
+)
 
 # ---- 添付 ----
 
@@ -317,26 +346,28 @@ ATTACHMENT_OUTSIDE_MODULES = _code(
 ATTACHED_IMAGE_MISSING = _code(
     WARNING,
     "attached-image-missing",
-    "添付の .md の中の画像のファイルが有りません：`{name}`．添付の頁で，この画像が欠けます．"
+    "添付の節か検証の行が引く .md の中の画像のファイルが有りません：`{name}`．その .md の頁で，この画像が欠けます．"
     "ファイルを置くか，画像の経路（その .md の在るフォルダからの相対）を直してください",
 )
 ATTACHED_PAGE_OUTSIDE_MODULES = _code(
     INFO,
     "attached-page-outside-modules",
-    "添付の .md（`{name}`）は，モジュールの根の外に在るので，頁にしません．依存図のリンクは，元のファイルを開きます．"
+    "添付の節か検証の行が引く .md（`{name}`）は，モジュールの根の外に在るので，頁にしません．"
+    "依存図のリンクは，元のファイルを開きます．"
     "頁にするなら，モジュールのフォルダの中に置いてください",
 )
 ATTACHED_PAGE_UNREADABLE = _code(
     INFO,
     "attached-page-unreadable",
-    "添付の .md（`{name}`）は，読めないので（{why}），頁にしません．依存図のリンクは，元のファイルを開きます．"
+    "添付の節か検証の行が引く .md（`{name}`）は，読めないので（{why}），頁にしません．"
+    "依存図のリンクは，元のファイルを開きます．"
     "頁にするなら，{fix}",
 )
 ATTACHED_PAGE_PATH_CONFLICT = _code(
     INFO,
     "attached-page-path-conflict",
-    "添付の .md（`{name}`）は，頁の経路（`{path}`）が，他の添付の頁（`{other}`）と，ファイルとフォルダで重なるので，"
-    "頁にしません．依存図のリンクは，元のファイルを開きます．頁にするなら，.md かフォルダの名前を変えてください",
+    "添付の節か検証の行が引く .md（`{name}`）は，頁の経路（`{path}`）が，他の頁（`{other}`）と，ファイルとフォルダで"
+    "重なるので，頁にしません．依存図のリンクは，元のファイルを開きます．頁にするなら，.md かフォルダの名前を変えてください",
 )
 
 # ---- 文献 ----

@@ -41,6 +41,7 @@ SECTIONS = [
     "導入",
     "例題の依存図を見る",
     "自分のモジュールを書く",
+    "自動検証",
     "設定で変える",
     "更新と削除",
     "道具を直す",
@@ -335,7 +336,8 @@ class 書いてある事(unittest.TestCase):
         repo = Repo(self)
         found = commands_in(self.text)
         self.assertEqual(
-            {name for name, _options in found}, {"check", "graph", "stamp", "config", "install", "update", "uninstall"}
+            {name for name, _options in found},
+            {"check", "graph", "stamp", "verify", "record", "config", "install", "update", "uninstall"},
         )
         for name, options in found:
             with self.subTest(command=name, options=options):

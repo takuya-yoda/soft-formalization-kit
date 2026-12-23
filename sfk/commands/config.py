@@ -23,9 +23,22 @@ sfk.toml が無ければ，全て既定値が出る．引数は無い．何も�
 - [[attribute]] [[level]] [[method]] と [not_applicable] は，書くと既定を丸ごと置き換える．
   要らない物は消してよいが，一部だけを変えたい時も，残す物を全て書く
 - [macros] は既定に足される．同じ名前を書くと上書きする
+- [verify] は，自動検証（verify と record）が，検証の行に書く方法の語である．方法の符号ごとに 1 つ書く．
+  書いた符号の語だけが変わり，書かない符号は既定のままになる．既定は次の通り
+
+      [verify]
+      derivation = "手計算"
+      numerical = "数値実験"
+      literature = "文献との一致確認"
+
+  語は，[[method]] のどれかの name を含む物にする（行の方法が name を含めば，その段に当たる）．
+  [[method]] を置き換えた時は，[verify] の語も，新しい方法に合わせる．合わせていない符号の自動検証は，
+  verify と record が，何も書かずに終了コード 2 で止まり，直す所を言う（最も低い段の行を，黙って
+  書かない為）．check graph stamp と，このサブコマンドは，語が方法に当たらなくても止まらない
 - 設定に誤りが在る時は，どの項目が悪いかを言って，終了コード 2 で終わる（check graph stamp と
   uninstall も，同じ誤りで止まる）．誤りになる物
     知らない項目，型の違い，要る項目（name color level）が無い，知らない format
+    [verify] の，知らない符号，改行・タブかバッククォートを含む語
     空の文字列（空白だけを含む）．空でよいのは，[macros] のマクロの中身だけである
     名前の重複（属性，段，方法），[[attribute]] の prefix の重複，段と同じ名前の対象外
     段に無い名前を指す方法，段が 1 つも無い
@@ -51,6 +64,7 @@ NOTES = {
     "level": "段．低い順．先頭が，検証の行が無い時の段．dark は任意",
     "not_applicable": "対象外．dark は任意",
     "method": "方法．検証の行の方法が name を含めば，level の段に当たる",
+    "verify": "自動検証が検証の行に書く方法の語．方法の符号 = 語．語は，方法のどれかの name を含む物にする",
     "macros": "数式のマクロ．ここに書いた物は，既定のマクロに足される",
 }
 
@@ -119,7 +133,7 @@ def to_toml(data, exists):
     for name in LISTS:
         if not data[name]:
             lines += ["# " + NOTES[name] + "（今は空）", "{} = []".format(name)]
-    for name in ("attribute", "level", "not_applicable", "method"):
+    for name in ("attribute", "level", "not_applicable", "method", "verify"):
         entries = data[name] if name in LISTS else [data[name]]
         if not entries:
             continue

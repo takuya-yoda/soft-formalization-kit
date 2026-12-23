@@ -9,7 +9,8 @@
     checked.cfg        設定
     checked.modules    読み取ったモジュールの一覧（`modules.py` の `Module`）．名前の順．
                        検査の部品が，自分の読み（確度，検証の印，文献）を，各々のモジュールの
-                       決まった属性（`Module` の説明の「後から埋まる属性」）に入れている
+                       決まった属性（`Module` の説明の「後から埋まる属性」）に入れている．
+                       検証の行が引くファイルは，行（`confidence.py` の `Row`）の `files` に入っている
     checked.edges      線の一覧．1 本が `[前提のモジュール名, それを使うモジュール名]`
     checked.skipped    読まなかったフォルダの名前の一覧
     checked.findings   検査の結果の一覧（`codes.py` の `Finding`）．部品を呼んだ順
@@ -25,6 +26,7 @@ import bibliography
 import codes
 import confidence
 import depend
+import linked
 import modules
 from common import EXIT_ERRORS, EXIT_OK
 
@@ -64,7 +66,11 @@ def check(cfg):
     # 文献：文献の節と .bib
     findings += bibliography.analyse(found.modules, cfg)
 
-    # 添付の頁：頁にならない添付の .md，頁の中で欠ける画像
+    # 行が引くファイル：検証の行の方法の中の経路．無いファイル，根の外，古い検証レポート
+    # （今の検証の資料の指紋に，文献の項目が入るので，文献の後に呼ぶ）
+    findings += linked.analyse(found.modules, cfg)
+
+    # 添付の頁：頁にならない .md（添付と，行が引くファイル），頁の中で欠ける画像
     findings += attached.analyse(found.modules, cfg)
 
     return Checked(cfg, found, edges, findings)

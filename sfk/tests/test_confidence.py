@@ -14,8 +14,9 @@ MIDDLE = "数値実験"
 HIGH = "手計算・文献との一致確認"
 TOP = "機械検証"
 NA = "対象外"
-# 日付も検証の印も添えていない行の，任意の欄（任意の欄と印のテストは `test_stamp.py`）
-PLAIN = {"date": None, "stamp": None, "stale": False}
+# 日付も検証の印も添えず，ファイルも引いていない行の，任意の欄（任意の欄と印のテストは `test_stamp.py`，
+# 行が引くファイルのテストは `test_linked_files.py`）
+PLAIN = {"date": None, "stamp": None, "stale": False, "files": []}
 
 
 def check(repo):

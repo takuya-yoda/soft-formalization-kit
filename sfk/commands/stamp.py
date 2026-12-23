@@ -5,7 +5,7 @@
 """
 import modules
 import stamps
-from common import Result, Stop
+from common import Result
 from config import load
 
 SUMMARY = "今の検証の印を表示する"
@@ -57,16 +57,9 @@ def add_arguments(parser):
 
 def run(args):
     found = modules.read(load())
-    by_name = {module.name: module for module in found.modules}
     # 同じ名前を 2 度書かれても，1 度だけ出す
     names = list(dict.fromkeys(args.modules)) or [module.name for module in found.modules]
-    unknown = [name for name in names if name not in by_name]
-    if unknown:
-        raise Stop(
-            "モジュールが有りません：{}．モジュール名は，正本のファイル名から .md を除いた物です．"
-            "在るモジュールの名前は，名前を書かずに `python3 sfk stamp` と打つと並びます".format("，".join(unknown)),
-            data={"unknown": unknown},
-        )
+    by_name = modules.by_name(found.modules, names)
     current = stamps.of(found.modules)
     entries = [{"module": name, "file": by_name[name].path, "stamp": current[name]} for name in names]
     lines = ["{}  {}".format(entry["module"], entry["stamp"]) for entry in entries]

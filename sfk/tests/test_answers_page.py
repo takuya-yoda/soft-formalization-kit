@@ -10,7 +10,7 @@ from sample import module
 from support import Repo
 from test_graph import by_id, embedded, page
 
-SUBCOMMANDS = ("check", "graph", "stamp", "config", "install", "update", "uninstall")
+SUBCOMMANDS = ("check", "graph", "stamp", "verify", "record", "config", "install", "update", "uninstall")
 
 
 class 検証の行の日付(unittest.TestCase):

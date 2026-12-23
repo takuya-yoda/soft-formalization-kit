@@ -13,4 +13,4 @@
 """
 
 # 入口の `--help` に並ぶ順
-NAMES = ("check", "graph", "stamp", "config", "install", "update", "uninstall")
+NAMES = ("check", "graph", "stamp", "verify", "record", "config", "install", "update", "uninstall")

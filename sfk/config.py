@@ -20,6 +20,7 @@
     cfg.levels          段の一覧．低い順（先頭が，検証の行が無い時の段）．各々が .name .color .dark
     cfg.not_applicable  対象外．.name .color .dark
     cfg.methods         方法の一覧．各々が .name .level（.level は段の名前．段に在る事は確かめ済み）
+    cfg.verify          自動検証が検証の行に書く方法の語（方法の符号 → 語 の辞書）．3 つの符号の全てを持つ
     cfg.macros          数式のマクロ（名前 → 中身 の辞書）．既定のマクロに，設定のマクロを足した物
     cfg.root            リポジトリの根．cfg.file は `sfk.toml` の経路，cfg.exists はそれが在るか
     cfg.as_dict()       `sfk.toml` と同じ形の辞書（`config` の表示の元）
@@ -28,6 +29,11 @@
 - 経路（`modules` `bib` `out`）は，リポジトリの根からの相対で読む
 - 一覧（`[[attribute]]` `[[level]]` `[[method]]`）と `[not_applicable]` は，書いた時に既定を
   丸ごと置き換える．`[macros]` だけは既定に足し，同じ名前は上書きする
+- `[verify]` は，書いた符号の語だけを替え，書かれていない符号は既定の語のままにする．符号は
+  `DEFAULTS` の `verify` に在る 3 つで，他の符号は誤り．語が方法（`cfg.methods`）のどれかに当たるかは，
+  **ここでは確かめない**．確かめるのは，その語で行を書く時（`verify` と `record`）で，語を引く
+  `confidence.py` の `method_word` が行う．方法の一覧を置き換えていて `[verify]` を書いていない設定でも，
+  `check` `graph` `stamp` `config` を止めない為である
 - 文字列の項目は，空（空白だけを含む）にできない．空でよいのは，マクロの中身だけである
 - モジュールの根は，道具のフォルダ（`sfk/`）と重ねられない（同じ，その中，それを含む，のどれも誤り）．
   道具は `sfk/` に書き，モジュールの根の下には書かないので，重なると，この 2 つが両立しない
@@ -86,6 +92,8 @@ DEFAULTS = {
         {"name": "数値実験", "level": "数値実験"},
         {"name": "数値計算", "level": "数値実験"},
     ],
+    # 自動検証が，検証の行に書く方法の語．方法の符号 → 語．符号は道具に固定で，ここに在る 3 つである
+    "verify": {"derivation": "手計算", "numerical": "数値実験", "literature": "文献との一致確認"},
     # KaTeX に無い命令．依存図の頁で KaTeX に渡す
     "macros": {
         "\\dd": "\\mathop{}\\!\\mathrm{d}{#1}",
@@ -112,7 +120,7 @@ TABLES = {
     "method": (("name", "level"), ()),
 }
 LISTS = ("attribute", "level", "method")
-KNOWN = tuple(SCALARS) + ("attribute", "level", "not_applicable", "method", "macros")
+KNOWN = tuple(SCALARS) + ("attribute", "level", "not_applicable", "method", "verify", "macros")
 
 Attribute = namedtuple("Attribute", "name color dark prefix")
 Level = namedtuple("Level", "name color dark")
@@ -139,6 +147,7 @@ class Config:
         na = data["not_applicable"]
         self.not_applicable = Level(na["name"], na["color"], na.get("dark"))
         self.methods = [Method(m["name"], m["level"]) for m in data["method"]]
+        self.verify = dict(data["verify"])
         self.macros = dict(data["macros"])
 
     def as_dict(self):
@@ -147,6 +156,7 @@ class Config:
         for key in LISTS:
             out[key] = [dict(entry) for entry in out[key]]
         out["not_applicable"] = dict(out["not_applicable"])
+        out["verify"] = dict(out["verify"])
         out["macros"] = dict(out["macros"])
         return out
 
@@ -273,6 +283,27 @@ def _no_duplicates(names, what="名前"):
         seen.add(name)
 
 
+def _words(written):
+    """`[verify]`（方法の符号 → 検証の行に書く方法の語）を確かめる．書かれていない符号は既定の語
+
+    語が設定の方法のどれかに当たるかは，ここでは確かめない（このファイルの冒頭）
+    """
+    words = dict(DEFAULTS["verify"])
+    if "verify" not in written:
+        return words
+    for code, word in _typed(written["verify"], dict, "verify", "`[verify]`").items():
+        item, label = "verify.{}".format(code), "`[verify]` の `{}`".format(code)
+        if code not in words:
+            _stop(item, label, "知らない方法の符号です．ここに書けるのは {}".format(" ".join(words)))
+        hint = "語を書くか，この行を消してください（消すと，既定の {} になります）".format(words[code])
+        _filled(_typed(word, str, item, label), item, label, hint)
+        # 語は，検証の行「- 検証者, 方法の語（レポート `経路`）, 日付, 印」の中に，そのまま書かれる
+        if "`" in word or any(ch < " " or ch == "\x7f" for ch in word):
+            _stop(item, label, "検証の行に書けない字を含んでいます．改行・タブとバッククォートを除いてください")
+        words[code] = word
+    return words
+
+
 def _is_under(path, folder):
     """`path` が，`folder` と同じか，その中に在るか（リンクは辿って比べる）"""
     path, folder = path.resolve(), folder.resolve()
@@ -369,6 +400,8 @@ def _checked(root, written):
                 "`[[method]]` の {} つ目（{}）の `level`".format(i + 1, entry["name"]),
                 "段に無い名前を指しています：{}．段は {}".format(entry["level"], " ".join(level_names)),
             )
+
+    data["verify"] = _words(written)
 
     macros = dict(DEFAULTS["macros"])
     if "macros" in written:

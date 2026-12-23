@@ -22,7 +22,7 @@ class 目録(unittest.TestCase):
     def test_道具の版と書式の版と_全てのファイルのハッシュを持つ(self):
         source = distribution(self)
         manifest = manifest_of(source)
-        self.assertEqual(manifest["version"], "1.0.0")
+        self.assertEqual(manifest["version"], "1.1.0")
         self.assertEqual(manifest["format"], 1)
         # 目録に載るのは，`sfk/` の中の，目録自身の他の全てのファイル
         hashes = source.hashes()
@@ -89,7 +89,7 @@ class 導入(unittest.TestCase):
         self.assertEqual(run.json["written"], sorted(source.hashes()), run)
         # 導入先の CLI が動く
         version = target.run("--version")
-        self.assertEqual((version.code, version.stdout), (0, "1.0.0\n"), version)
+        self.assertEqual((version.code, version.stdout), (0, "1.1.0\n"), version)
 
     def test_モジュールの根と設定と例題を作らない(self):
         source = distribution(self)

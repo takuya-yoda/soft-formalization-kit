@@ -62,7 +62,7 @@ class 一時のリポジトリ(unittest.TestCase):
         run = repo.run("--help")
         with self.assertRaises(AssertionError):
             run.json
-        self.assertEqual(repo.run("--version", "--json").json["version"], "1.0.0")
+        self.assertEqual(repo.run("--version", "--json").json["version"], "1.1.0")
 
 
 if __name__ == "__main__":

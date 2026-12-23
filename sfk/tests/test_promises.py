@@ -56,7 +56,7 @@ class 動いた時(unittest.TestCase):
                 run = repo.run(name, "--json")
                 self.assertEqual((run.code, run.stderr), (0, ""), run)
                 self.assertEqual(
-                    {key: run.json[key] for key in COMMON}, {"command": name, "version": "1.0.0", "ok": True}, run
+                    {key: run.json[key] for key in COMMON}, {"command": name, "version": "1.1.0", "ok": True}, run
                 )
                 self.assertNotIn("reason", run.json, run)
                 # 共通の欄が先に並び，サブコマンドの欄が後ろに続く
@@ -83,7 +83,7 @@ class 動いた時(unittest.TestCase):
             with self.subTest(name=name):
                 self.assertEqual(run.code, code, run)
                 self.assertEqual(
-                    {key: run.json[key] for key in COMMON}, {"command": name, "version": "1.0.0", "ok": code == 0}, run
+                    {key: run.json[key] for key in COMMON}, {"command": name, "version": "1.1.0", "ok": code == 0}, run
                 )
                 self.assertEqual("reason" in run.json, code == 2, run)
 
@@ -99,7 +99,7 @@ class モジュールに誤りが在る時(unittest.TestCase):
                 run = repo.run(name, "--json")
                 self.assertEqual(run.code, 1, run)
                 self.assertEqual(
-                    {key: run.json[key] for key in COMMON}, {"command": name, "version": "1.0.0", "ok": False}, run
+                    {key: run.json[key] for key in COMMON}, {"command": name, "version": "1.1.0", "ok": False}, run
                 )
                 # 道具は動いたので，止まった理由は無い
                 self.assertNotIn("reason", run.json, run)
@@ -116,7 +116,7 @@ class 道具が動かなかった時(unittest.TestCase):
     def assert_stopped(self, run, plain, name):
         """`--json` を付けた `run` と，付けない `plain` が，どちらも終了コード 2 で止まった"""
         self.assertEqual(run.code, 2, run)
-        self.assertEqual({key: run.json[key] for key in COMMON}, {"command": name, "version": "1.0.0", "ok": False}, run)
+        self.assertEqual({key: run.json[key] for key in COMMON}, {"command": name, "version": "1.1.0", "ok": False}, run)
         self.assertTrue(run.json["reason"].strip(), run)
         # 人向けには，理由だけが標準エラーに出る．標準出力は空
         self.assertEqual((plain.code, plain.stdout), (2, ""), plain)
@@ -186,7 +186,7 @@ class 道具のファイルが壊れている時(unittest.TestCase):
                 run = repo.run("check", "--json")
                 self.assertEqual(run.code, 2, run)
                 self.assertEqual(
-                    {key: run.json[key] for key in COMMON}, {"command": "check", "version": "1.0.0", "ok": False}, run
+                    {key: run.json[key] for key in COMMON}, {"command": "check", "version": "1.1.0", "ok": False}, run
                 )
                 if how == "読む途中で誤りを起こす":
                     self.assertIn("壊れた部品", run.json["reason"], run)
@@ -198,7 +198,7 @@ class 道具のファイルが壊れている時(unittest.TestCase):
         repo.write("sfk/commands/graph.py", self.BROKEN["読めない"])
         run = repo.run("--help", "--json")
         self.assertEqual(run.code, 2, run)
-        self.assertEqual({key: run.json[key] for key in COMMON}, {"command": None, "version": "1.0.0", "ok": False}, run)
+        self.assertEqual({key: run.json[key] for key in COMMON}, {"command": None, "version": "1.1.0", "ok": False}, run)
         run = repo.run("--help")
         self.assertEqual((run.code, run.stdout), (2, ""), run)
 

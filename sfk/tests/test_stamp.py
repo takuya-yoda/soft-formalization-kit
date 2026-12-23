@@ -484,6 +484,7 @@ class 印の食い違い(unittest.TestCase):
                     "date": "2026-12-18",
                     "stamp": now,
                     "stale": False,
+                    "files": [],
                 }
             ],
             run,

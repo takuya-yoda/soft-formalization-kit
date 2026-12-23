@@ -1,6 +1,8 @@
 """確度と検証の印：検証の節（著者検証・第三者検証）の行を読み，印を今の内容と比べて，モジュールの確度を導く
 
-入口は `analyse(modules, cfg)` の 1 つだけである
+入口は 3 つである．検査が使う `analyse(modules, cfg)`，自動検証が使う `method_word(cfg, code)`（下の
+「自動検証が行に書く方法の語」），記録の部品が，置き換える行を見分ける為に使う `split_row(項目)`
+（検証の行の 1 項目を，検証者と，その後ろに分ける．行の読み方を，この部品の 1 か所に置く為の入口である）
 
     import confidence
 
@@ -44,6 +46,17 @@
   警告して，確度に数えない
 - 印の無い行は，比べずに数える
 
+自動検証が行に書く方法の語
+
+    word = confidence.method_word(cfg, "derivation")   # 既定の設定では「手計算」
+
+- 自動検証（`verify` と `record`）が，方法の符号の検証の行に書く方法の語は，設定の `[verify]`（`cfg.verify`）に在る．
+  **その語を引くのは，`method_word` だけである．** 行を書く部品も，用意の入口も，ここを通して引く
+- `method_word` は，引いた語が，上の読み方で設定の方法のどれかに当たる事を確かめてから返す．当たらない語で
+  行を書くと，その行は警告と共に最も低い段になるので，当たらない時は，語を返さずに `Stop` を投げる
+  （終了コード 2．文は，設定の直し方を言う．`--json` の `item` の欄は `verify.<符号>`）
+- この確かめは，設定を読む時には行わない（`config.py` の冒頭）．語を引いた符号についてだけ行う
+
 読むだけで，何も書かない
 """
 
@@ -51,6 +64,7 @@ import re
 
 import codes
 import stamps
+from common import Stop
 from modules import brief, bullets, is_none
 
 # 検証の種類：（鍵，節の名前）．この区別は書式に固定で，設定では変えられない
@@ -69,6 +83,8 @@ class Row:
     - `stamp`：行の末尾に添えられた検証の印（`@` と 16 進 8 桁．英字は小文字に直す）．無ければ `None`
     - `stale`：行の印が，今の内容の印と食い違うか（検証の後に内容が変わった）．食い違う行は数えない．
       印の無い行は，偽
+    - `files`：行が引くファイルの一覧（`linked.py` の `Linked`．方法の中に，バッククォートで囲んで書かれた順）．
+      ここでは空のままで，行が引くファイルの部品（`linked.analyse`）が埋める．確度には関わらない
 
     行に欄を足す時は，ここの属性と，下の `as_json` の両方に足す
     """
@@ -82,6 +98,7 @@ class Row:
         self.date = date
         self.stamp = stamp
         self.stale = False
+        self.files = []  # linked.analyse
 
     def as_json(self):
         """機械向けの欄（`check --json` の `verification` の 1 行）"""
@@ -94,6 +111,7 @@ class Row:
             "date": self.date,
             "stamp": self.stamp,
             "stale": self.stale,
+            "files": [file.as_json() for file in self.files],
         }
 
 
@@ -119,6 +137,46 @@ def rank(cfg, name):
     """段の名前 → 低い方から数えた番号（最も低い段が 0）．対象外は，どの段よりも低い -1"""
     names = [level.name for level in cfg.levels]
     return names.index(name) if name in names else -1
+
+
+def method_word(cfg, code):
+    """自動検証が，方法の符号 `code` の検証の行に書く方法の語．設定の `[verify]`（`cfg.verify`）から引く
+
+    行に書く語を引くのは，ここだけである．語が設定の方法のどれにも当たらない時は，`Stop`（このファイルの冒頭）
+    """
+    word = cfg.verify[code]
+    if _level_of(word, cfg) is None:
+        names = " ".join(m.name for m in cfg.methods)
+        if names:
+            fix = (
+                "次のどちらかで直してください．(1) sfk.toml の `[verify]` に `{code} = \"<語>\"` を書き，語を，"
+                "方法の名前（{names}）のどれかを含む物にする．(2) `[[method]]` に，`name` が「{word}」に含まれる方法を足す"
+                "（`[[method]]` は，書くと既定を丸ごと置き換えるので，残す方法も全て書きます）"
+            )
+        else:
+            fix = (
+                "設定に方法が 1 つも有りません．`[[method]]` に，`name` が「{word}」に含まれる方法を足してください"
+                "（語を変える時は，sfk.toml の `[verify]` に `{code} = \"<語>\"` を書きます）"
+            )
+        raise Stop(
+            "設定（sfk.toml）の `[verify]` の `{code}` の語「{word}」が，方法（`[[method]]`）のどれにも当たりません．"
+            "この語で検証の行を書くと，確度が最も低い段（{lowest}）になるので，何も書かずに止まりました．{fix}．"
+            "今効いている設定と書き方は，`python3 sfk config` と `python3 sfk config --help` で見られます".format(
+                code=code, word=word, lowest=cfg.levels[0].name, fix=fix.format(code=code, word=word, names=names)
+            ),
+            data={"item": "verify.{}".format(code)},
+        )
+    return word
+
+
+def split_row(item):
+    """検証の行（箇条書きの 1 項目．行頭の `- ` を除いた物）を，（検証者，その後ろの全て）に分ける
+
+    「検証者, 方法」の形でない項目では `None`．後ろの全ては，方法と，任意の欄（日付，検証の印）を含む．
+    記録の部品（`recorder.py`）は，これで，置き換える行の検証者と，方法の中の経路を読む
+    """
+    match = _ROW.match(item)
+    return (match.group(1).strip(), match.group(2)) if match else None
 
 
 # ここから下は，このファイルの中だけで使う
@@ -151,9 +209,9 @@ def _read_rows(module, section, cfg, findings):
     for item in items:
         if item == lowest:
             continue
-        match = _ROW.match(item)
+        match = split_row(item)
         # 形でない行は，行の全体を方法として読む
-        who, rest = (match.group(1).strip(), match.group(2)) if match else ("", item)
+        who, rest = match or ("", item)
         method, date, stamp = _split_optional(rest)
         if not method:
             findings.append(codes.VERIFICATION_NO_METHOD.at(module, section=section, text=brief(item)))

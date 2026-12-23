@@ -1,8 +1,11 @@
-"""添付の頁：添付の節に載っている `.md` を，ブラウザで読める頁にする
+"""添付の頁：添付の節に載っている `.md` と，検証の行が引く `.md` を，ブラウザで読める頁にする
 
 ブラウザは `.md` を文字のまま出すので，表や数式の在るノートは，そのままでは読めない．`graph` は，
 添付の `.md` を 1 枚ずつ頁にして出力先に置き，依存図の添付のリンクを，その頁へ向ける．正本は `.md` の
 ままで，頁は打つたびに作り直す
+
+検証の行が引くファイル（方法の中に，バッククォートで囲んで書かれた経路．`linked.py`）の `.md` も，同じ仕組みで，
+同じ置き場の頁にする．検証レポートが，これである．下で「添付の `.md`」と言う所は，行が引く `.md` にも当てはまる
 
 入口は 2 つである．どちらも，何も書かない
 
@@ -11,14 +14,17 @@
     findings = attached.analyse(modules, cfg)   検査（`checker.check` が呼ぶ）：頁にならない `.md` と，頁の中で欠ける画像を知らせる
     made = attached.pages(checked)              頁を作る（`graph` が呼ぶ）．`checker.check` が返した物を受ける
     made.files    出力先に置く頁：出力先からの相対の経路 → 頁（文字列）．`output.write` に渡す辞書に足す
-    made.links    モジュール名 → {添付の節に書かれたファイル名 → 頁の経路（出力先からの相対）}．
+    made.links    モジュール名 → {添付の節か，検証の行の方法の中に書かれたファイル名 → 頁の経路（出力先からの相対）}．
                   `depgraph.files(checked, made.links)` に渡すと，依存図のリンクが頁へ向く
+
+`analyse` と `pages` に渡すモジュールは，検証の行の `files` が埋まった物である（`linked.analyse` の後）
 
 どの `.md` が頁になるかは，下の `_plan` の 1 か所で決まる（検査が知らせる事と，`graph` が作る頁が，食い違わない）
 
 頁になる物
 
-- 添付の節に載っていて，名前が `.md` で終わり（大文字でもよい），モジュールの根の下に在るファイル
+- 添付の節に載っているか，検証の行が引いていて，名前が `.md` で終わり（大文字でもよい），モジュールの根の下に在るファイル．
+  同じ `.md` を，添付の節と検証の行の両方が引く時は，1 枚の頁を両方から引く
 - 無い物は，頁にしない
 - UTF-8 として読めない物と，頁の経路が，先に決まった頁の経路とファイルとフォルダで重なる物（`x.md` と，フォルダ
   `x.md.html` の中の `.md`）は，頁にしない．依存図のリンクは，元のファイルへ向いたままになる
@@ -86,15 +92,15 @@ def pages(checked):
 
 
 def _plan(found, cfg):
-    """どの添付の `.md` を，どの経路の頁にするかを決める．何も書かない
+    """どの `.md`（添付と，検証の行が引くファイル）を，どの経路の頁にするかを決める．何も書かない
 
-    返すのは `(頁の経路 → _Page, モジュール名 → {添付のファイル名 → 頁の経路}, 頁にならない物の検査の結果)`．
+    返すのは `(頁の経路 → _Page, モジュール名 → {書かれたファイル名 → 頁の経路}, 頁にならない物の検査の結果)`．
     頁の経路は，出力先からの相対
     """
     root = Path(os.path.normpath(str(cfg.modules)))
     planned, links, findings = {}, {}, []
     for module in found:
-        for name in dict.fromkeys(name for attachment in module.attachments for name in attachment.files):
+        for name in dict.fromkeys(_names(module)):
             source = Path(os.path.normpath(str(module.folder / name)))
             if source.suffix.lower() != ".md" or not source.is_file():
                 continue
@@ -122,6 +128,14 @@ def _plan(found, cfg):
                 planned[path] = _Page(source, source.relative_to(root), text, parts, module)
             links.setdefault(module.name, {})[name] = path
     return planned, links, findings
+
+
+def _names(module):
+    """モジュールが引くファイルの名前（モジュールのフォルダからの相対の経路）：添付の節の物，検証の行が引く物の順"""
+    names = [name for attachment in module.attachments for name in attachment.files]
+    for rows in module.verification.values():
+        names += [file.name for row in rows for file in row.files]
+    return names
 
 
 def _file_name(part):

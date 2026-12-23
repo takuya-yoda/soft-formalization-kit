@@ -41,11 +41,16 @@
     derivation    導出（.md の文字列．「なし」の時は空）
     claim         主張（同上）
     images        画像の表（本文に書かれた画像の経路 → 頁から見た経路）．下の `images`
-    verification  検証の行．{"author": [行…], "third": [行…]}．1 行が who method level date stamp stale．
+    verification  検証の行．{"author": [行…], "third": [行…]}．1 行が who method level date stamp stale files．
                   level は，方法から当てた段の番号（対象外の行は -1）．stale が真の行は，検証の印が今の内容と
                   食い違う行（確度に数えていない）で，頁は「検証の後に内容が変わった」と添える．
                   date（行に添えられた日付．無ければ null）は，在る行にだけ，頁が検証者の後ろに出す．
-                  stamp（検証の印）は，頁には出さない
+                  stamp（検証の印）は，頁には出さない．
+                  files は，行が引くファイル（方法の中に，バッククォートで囲んで書かれた経路）の一覧で，
+                  経路の無い行では空．1 つが name（書かれた通りの経路），href（頁から見たリンク先．
+                  ファイルが無い時は null），outdated（検証レポートで，検証の後に検証の資料が変わったか）．
+                  頁は，方法の中の `name` をリンクにし，outdated が真の物に「検証の後に，検証の資料が変わった」と
+                  添える（確度には関わらない）
     levels        確度．{"author": 番号, "third": 番号}
     attachments   添付の行の一覧．1 行が text（.md の 1 行），files（ファイル名 → 頁から見たリンク先．
                   ファイルが無い時は null），images（プレビューを出す画像．1 つが name と href）
@@ -53,8 +58,9 @@
 
 添付の頁などを足す部品が使える物
 
-- `files(checked, pages)`：`pages` は「モジュール名 → {添付のファイル名 → 出力先からの相対の経路}」．
-  ここに在る添付は，元のファイルの代わりに，その経路（頁にした物）を引く
+- `files(checked, pages)`：`pages` は「モジュール名 → {ファイル名 → 出力先からの相対の経路}」．
+  ファイル名は，添付の節か，検証の行の方法の中に書かれた通りの経路である．ここに在るファイルは，
+  元のファイルの代わりに，その経路（頁にした物）を引く
 - `page(雛形の経路, 目印 → 差し込む文字列)`：雛形の目印を置き換える
 - `bundled_marks(up)`：同梱の物の置き場の目印．`up` は，頁から出力先までの相対の経路
 - `embed(値)`：頁の中に埋め込める JSON
@@ -170,7 +176,8 @@ def _colored(item):
 def _module(module, cfg, linked):
     """図に渡す，モジュール 1 つ分のデータ．本文は `.md` の文字のままで，頁の側が HTML にする
 
-    `linked` は，このモジュールの添付のうち，元のファイルの代わりに引く頁（ファイル名 → 出力先からの相対の経路）
+    `linked` は，このモジュールの添付と，検証の行が引くファイルのうち，元のファイルの代わりに引く頁
+    （ファイル名 → 出力先からの相対の経路）
     """
     texts = [module.summary, module.derivation, module.claim]
     texts += [premise.text for premise in module.premises if premise.ref is None]
@@ -186,7 +193,8 @@ def _module(module, cfg, linked):
         # 検証の行と確度．著者検証と第三者検証で別々に持つ．段は番号（`_levels` の `level`）で渡す
         # （`module.verification` と `module.confidence` は，確度の部品 `confidence.analyse` が埋めた物）
         "verification": {
-            key: [_row(row, cfg) for row in module.verification[key]] for key, _section in confidence.KINDS
+            key: [_row(module, row, cfg, linked) for row in module.verification[key]]
+            for key, _section in confidence.KINDS
         },
         "levels": {key: confidence.rank(cfg, module.confidence[key]) for key, _section in confidence.KINDS},
         "attachments": [_attachment(module, attachment, cfg.out, linked) for attachment in module.attachments],
@@ -213,14 +221,7 @@ def _attachment(module, attachment, out, linked):
     - `files`：ファイル名 → リンク先．ファイルが無い時は `null`（頁は「ファイルが無い」と出す）
     - `images`：プレビューを出す画像（在るファイルのうち，拡張子が画像の物）の `name` と `href`
     """
-    links = {}
-    for name in attachment.files:
-        if not (module.folder / name).is_file():
-            links[name] = None
-        elif name in linked:
-            links[name] = quote(linked[name])
-        else:
-            links[name] = href(module.folder / name, out)
+    links = {name: _link(module, name, out, linked) for name in attachment.files}
     previews = [
         {"name": name, "href": href(module.folder / name, out)}
         for name in dict.fromkeys(attachment.files)
@@ -229,9 +230,25 @@ def _attachment(module, attachment, out, linked):
     return {"text": attachment.text, "files": links, "images": previews}
 
 
-def _row(row, cfg):
+def _link(module, name, out, linked):
+    """モジュールのフォルダからの経路 `name` のファイルの，頁から見たリンク先．ファイルが無い時は `None`
+
+    `linked`（ファイル名 → 出力先からの相対の経路）に在る物は，元のファイルの代わりに，その頁を引く
+    """
+    if not (module.folder / name).is_file():
+        return None
+    if name in linked:
+        return quote(linked[name])
+    return href(module.folder / name, out)
+
+
+def _row(module, row, cfg, linked):
     """検証の行の 1 つ．`stale` が真の行は，印が今の内容と食い違う行（確度に数えていない）で，
-    頁は，その行に「検証の後に内容が変わった」と添える"""
+    頁は，その行に「検証の後に内容が変わった」と添える
+
+    `files` は，行が引くファイル（`linked.py` の `Linked`）．添付と同じく，写さずに，元のファイルか，
+    頁にした物を引く．`outdated` が真の物は，検証の後に検証の資料が変わった検証レポートである
+    """
     return {
         "who": row.who,
         "method": row.method,
@@ -239,6 +256,10 @@ def _row(row, cfg):
         "date": row.date,
         "stamp": row.stamp,
         "stale": row.stale,
+        "files": [
+            {"name": file.name, "href": _link(module, file.name, cfg.out, linked), "outdated": file.outdated}
+            for file in row.files
+        ],
     }
 
 

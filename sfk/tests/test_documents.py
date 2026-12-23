@@ -197,7 +197,7 @@ class スキルの本文(unittest.TestCase):
 
     def test_頼まれる場面ごとの打ち方を言う(self):
         named = {name for name, _options in commands_in(self.body)}
-        self.assertEqual(named, {"check", "graph", "stamp", "config", "update", "uninstall"})
+        self.assertEqual(named, {"check", "graph", "verify", "record", "stamp", "config", "update", "uninstall"})
         # モジュールを書く・直す時に読む物と，サブコマンドの詳しい使い方の在り処
         for word in (FORMAT, TEMPLATE, "python3 sfk --help", "python3 sfk <サブコマンド> --help", "--json"):
             self.assertIn(word, self.body)

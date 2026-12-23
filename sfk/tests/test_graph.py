@@ -279,11 +279,11 @@ class 検証と確度(unittest.TestCase):
             modules["甲"]["verification"],
             {
                 "author": [
-                    {"who": "甲野", "method": "数値実験", "level": 1, "date": None, "stamp": None, "stale": False},
-                    {"who": "乙川", "method": "文献との一致", "level": 2, "date": None, "stamp": None, "stale": False},
+                    {"who": "甲野", "method": "数値実験", "level": 1, "date": None, "stamp": None, "stale": False, "files": []},
+                    {"who": "乙川", "method": "文献との一致", "level": 2, "date": None, "stamp": None, "stale": False, "files": []},
                 ],
                 "third": [
-                    {"who": "丙山", "method": "数値計算", "level": 1, "date": None, "stamp": None, "stale": False},
+                    {"who": "丙山", "method": "数値計算", "level": 1, "date": None, "stamp": None, "stale": False, "files": []},
                 ],
             },
         )
@@ -291,8 +291,8 @@ class 検証と確度(unittest.TestCase):
         self.assertEqual(
             modules["丙"]["verification"]["author"],
             [
-                {"who": "甲野", "method": "対象外", "level": -1, "date": None, "stamp": None, "stale": False},
-                {"who": "乙川", "method": "手計算", "level": 2, "date": "2026-12-18", "stamp": None, "stale": False},
+                {"who": "甲野", "method": "対象外", "level": -1, "date": None, "stamp": None, "stale": False, "files": []},
+                {"who": "乙川", "method": "手計算", "level": 2, "date": "2026-12-18", "stamp": None, "stale": False, "files": []},
             ],
         )
 
@@ -317,7 +317,7 @@ class 検証と確度(unittest.TestCase):
         self.assertEqual([row["stale"] for row in stale["verification"]["author"]], [True, False])
         self.assertEqual(
             stale["verification"]["third"],
-            [{"who": "丙山", "method": "手計算", "level": 2, "date": None, "stamp": now, "stale": True}],
+            [{"who": "丙山", "method": "手計算", "level": 2, "date": None, "stamp": now, "stale": True, "files": []}],
         )
         # 頁は，その行に，この文を添える
         self.assertIn("検証の後に内容が変わった", page(repo))

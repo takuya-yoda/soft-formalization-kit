@@ -11,6 +11,8 @@
 
     bibliography.as_json(module)   機械向けの形（辞書の一覧）．`check --json` と，依存図に渡すデータが使う
 
+`.bib` の項目の，生の文字列（`Reference.entry`）も持つ．検証の資料の部品（`material.py`）が，それを使う
+
 読むだけで，何も書かない．外部の命令（`pandoc` など）は使わない
 
 文献の節の書き方
@@ -50,14 +52,17 @@ class Reference:
     - `links`：リンクの一覧．1 つが `{"name": 表示する名前, "href": リンク先}`（どちらも HTML ではない．
       頁に置く側が逃がす）
     - `missing`：`.bib` に無いか（設定に `bib` が無い時も真）
+    - `entry`：`.bib` の項目の，生の文字列（下の `raw` が切り出した物）．`.bib` に無い時は `None`．
+      機械向けの形（`as_json`）には出さない
 
     欄の名前を `key` にしないのは，出力を git に置いた時に，機密を探す道具が `"key": "…"` を
     鍵と見誤る事が在る為である
     """
 
-    def __init__(self, cite, fields=None):
+    def __init__(self, cite, fields=None, entry=None):
         self.cite = cite
         self.missing = fields is None
+        self.entry = entry
         self.html = "" if fields is None else citation(fields)
         self.links = [] if fields is None else links(fields)
 
@@ -68,7 +73,7 @@ class Reference:
 def analyse(modules, cfg):
     """各モジュールの文献の節を読んで `module.references` を埋め，検査の結果を返す．このファイルの冒頭を見よ"""
     findings = []
-    entries = None  # `.bib` は，文献を引くモジュールが在る時にだけ読む
+    entries, texts = None, {}  # `.bib` は，文献を引くモジュールが在る時にだけ読む
     for module in modules:
         keys = _keys(module, findings)
         module.references = []
@@ -76,9 +81,9 @@ def analyse(modules, cfg):
             shown = "，".join("`{}`".format(key) for key in keys)
             findings.append(codes.BIB_NOT_CONFIGURED.at(module, keys=shown))
         elif keys and entries is None:
-            entries = _read_file(cfg, findings)
+            entries, texts = _read_file(cfg, findings)
         for key in keys:
-            reference = Reference(key, (entries or {}).get(key))
+            reference = Reference(key, (entries or {}).get(key), texts.get(key))
             module.references.append(reference)
             if cfg.bib is None:
                 continue
@@ -116,14 +121,14 @@ def _keys(module, findings):
 
 
 def _read_file(cfg, findings):
-    """設定の `.bib` を読む．UTF-8 として読めない所は，飛ばして読む"""
+    """設定の `.bib` を読む．（key → 欄，key → 項目の生の文字列）を返す．UTF-8 として読めない所は，飛ばして読む"""
     data = cfg.bib.read_bytes()
     try:
         text = data.decode("utf-8-sig")
     except UnicodeDecodeError:
         findings.append(codes.BIB_NOT_UTF8.at_path(reading.relative(cfg.bib, cfg.root)))
         text = data.decode("utf-8", errors="replace")
-    return read(text)
+    return read(text), raw(text)
 
 
 # ---- `.bib` を読む ----
@@ -139,16 +144,46 @@ def read(text):
     項目の外の文は読まない．同じ key が 2 つ在る時は，先の物を使う．
     `{}` が閉じていない項目が在っても止まらず，その後ろの項目も読む
     """
-    entries, at = {}, 0
+    entries = {}
+    for key, _start, inside, end in _entries(text):
+        entries.setdefault(key, _fields(text[inside : len(text) if end is None else end - 1]))
+    return entries
+
+
+def raw(text):
+    """`.bib` の文字列を読んで，key → 項目の生の文字列 の辞書を返す
+
+    項目の生の文字列は，`@種類{` の `@` から，対応する `}` までを，書かれた通りに切り出した物．
+    `{}` が閉じていない項目は，次の `@語{` の手前まで（無ければ，末尾まで）．前後の空白は除く．
+    どれを項目と読むかと，同じ key が 2 つ在る時に先の物を使う事は，`read` と同じである
+
+    **ここの切り出し方は，道具の版を跨いで変えない．** 切り出した文字列は，検証の資料の指紋に入る
+    （`material.py` の冒頭）．変えると，内容が変わっていないのに，指紋が食い違う
+    """
+    entries = {}
+    for key, start, _inside, end in _entries(text):
+        if end is None:
+            following = _ENTRY.search(text, start + 1)
+            end = following.start() if following else len(text)
+        entries.setdefault(key, text[start:end].strip())
+    return entries
+
+
+def _entries(text):
+    """`.bib` の文字列の中の項目を，書かれた順に，（key，`@` の位置，key の後ろの位置，閉じる `}` の直後の位置）で返す
+
+    `{}` が閉じていない項目では，最後の物が `None`．`@comment` `@string` `@preamble` は，中身ごと飛ばす
+    """
+    at = 0
     while True:
         match = _ENTRY.search(text, at)
         if not match:
-            return entries
+            return
         skipped = match.group(1).lower() in _NOT_ENTRIES
         end = _closing(text, match.end(), 1)
         key = None if skipped else _KEY.match(text, match.end())
         if key:
-            entries.setdefault(key.group(1), _fields(text[key.end() : len(text) if end is None else end - 1]))
+            yield key.group(1), match.start(), key.end(), end
         # 読んだ項目と，飛ばす物（`@comment` など）は，閉じる `}` の後ろから続ける．`{}` が閉じていない時と，
         # key が無くて項目でなかった時は，その中に在る項目を読めるように，頭の直後から続ける
         at = end if end is not None and (key or skipped) else match.end()

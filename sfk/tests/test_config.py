@@ -40,6 +40,7 @@ DEFAULTS = {
         {"name": "数値実験", "level": "数値実験"},
         {"name": "数値計算", "level": "数値実験"},
     ],
+    "verify": {"derivation": "手計算", "numerical": "数値実験", "literature": "文献との一致確認"},
     "macros": {
         "\\dd": "\\mathop{}\\!\\mathrm{d}{#1}",
         "\\dv": "\\frac{\\mathrm{d}#1}{\\mathrm{d}#2}",
@@ -89,6 +90,11 @@ color = "#777777"
 [[method]]
 name = "再計算"
 level = "確認済"
+
+[verify]
+derivation = "再計算"
+numerical = "数値での再計算"
+literature = "文献との照合"
 
 [macros]
 '\\RR' = '\\mathbb{R}'
@@ -177,6 +183,7 @@ class 設定の読み(unittest.TestCase):
                 ],
                 "not_applicable": {"name": "扱わない", "color": "#777777"},
                 "method": [{"name": "再計算", "level": "確認済"}],
+                "verify": {"derivation": "再計算", "numerical": "数値での再計算", "literature": "文献との照合"},
                 "macros": dict(DEFAULTS["macros"], **{"\\RR": "\\mathbb{R}"}),
             },
         )

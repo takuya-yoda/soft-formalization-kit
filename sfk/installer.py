@@ -559,12 +559,14 @@ def _output_folders(cfg):
 def _outputs(cfg, out):
     """出力先 `out` の，道具が作った出力：前回書いた物の一覧に載っていて今も在るファイルと，
     一覧のファイル自身．一覧が無ければ，何も返さない（その出力先には触れない）．
+    一覧に載っていても，リンクを通って届く物は，返さない（リンクの先の物を消さない）．
     一覧が壊れている時と，出力ではない物（利用者の物，道具の物）を指す時は，`output.owned` が止める"""
     listing = out / output.LIST
     if not listing.is_file():
         return []
     names = output.owned(cfg, out, hint=_LIST_HINT)
-    return [out / name for name in names if (out / name).is_file()] + [listing]
+    # 途中のフォルダがリンクに替わった物は，リンクの先の物なので，消さない
+    return [out / name for name in names if output.is_direct(out, name) and (out / name).is_file()] + [listing]
 
 
 def _caches(cfg):

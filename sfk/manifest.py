@@ -6,7 +6,7 @@
 目録の形（JSON）
 
     {
-      "version": "1.0.0",                      道具の版
+      "version": "1.1.0",                      道具の版
       "format": 1,                             書式の版
       "files": {"sfk/__main__.py": "…", …},    `sfk/` の中の各ファイルの経路 → ハッシュ
       "guides": {".claude/skills/…": "…", …}   外に置く案内ファイルの経路 → ハッシュ
