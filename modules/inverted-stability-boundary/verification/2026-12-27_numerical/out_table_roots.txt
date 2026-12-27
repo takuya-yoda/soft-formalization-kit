@@ -1,0 +1,146 @@
+k = 0.001
+  eps_-: table 0.04474
+    A DOP853          0.0447409191
+    B RK4 N=4000      0.0447409191
+    B RK4 N=8000      0.0447409191
+    C Hill 121 modes  0.0447409191
+    C Hill  61 modes  0.0447409191
+    D scipy Mathieu   0.0447409191
+    spread of A-D     1.05e-14
+    all round to table (5 decimals): True
+    E T-target at table-5e-6 / table+5e-6: +1.048e-05 / -7.225e-06  sign change: True
+    det M - 1 at root (DOP853): -7.11e-15
+  eps_+: table 0.45570
+    A DOP853          0.4557019498
+    B RK4 N=4000      0.4557019498
+    B RK4 N=8000      0.4557019498
+    C Hill 121 modes  0.4557019498
+    C Hill  61 modes  0.4557019498
+    D scipy Mathieu   0.4557019498
+    spread of A-D     2.24e-14
+    all round to table (5 decimals): True
+    E T-target at table-5e-6 / table+5e-6: +1.211e-04 / -5.314e-05  sign change: True
+    det M - 1 at root (DOP853): -4.11e-15
+
+k = 0.005
+  eps_-: table 0.10022
+    A DOP853          0.1002184118
+    B RK4 N=4000      0.1002184118
+    B RK4 N=8000      0.1002184118
+    C Hill 121 modes  0.1002184118
+    C Hill  61 modes  0.1002184118
+    D scipy Mathieu   0.1002184118
+    spread of A-D     1.02e-14
+    all round to table (5 decimals): True
+    E T-target at table-5e-6 / table+5e-6: +1.365e-05 / -2.636e-05  sign change: True
+    det M - 1 at root (DOP853): -5.77e-15
+  eps_+: table 0.46241
+    A DOP853          0.4624088763
+    B RK4 N=4000      0.4624088763
+    B RK4 N=8000      0.4624088763
+    C Hill 121 modes  0.4624088763
+    C Hill  61 modes  0.4624088763
+    D scipy Mathieu   0.4624088763
+    spread of A-D     1.35e-14
+    all round to table (5 decimals): True
+    E T-target at table-5e-6 / table+5e-6: +6.918e-05 / -1.093e-04  sign change: True
+    det M - 1 at root (DOP853): -1.31e-14
+
+k = 0.01
+  eps_-: table 0.14204
+    A DOP853          0.1420381668
+    B RK4 N=4000      0.1420381668
+    B RK4 N=8000      0.1420381668
+    C Hill 121 modes  0.1420381668
+    C Hill  61 modes  0.1420381668
+    D scipy Mathieu   0.1420381668
+    spread of A-D     2.30e-14
+    all round to table (5 decimals): True
+    E T-target at table-5e-6 / table+5e-6: +1.816e-05 / -3.919e-05  sign change: True
+    det M - 1 at root (DOP853): -4.44e-15
+  eps_+: table 0.47077
+    A DOP853          0.4707742453
+    B RK4 N=4000      0.4707742453
+    B RK4 N=8000      0.4707742453
+    C Hill 121 modes  0.4707742453
+    C Hill  61 modes  0.4707742453
+    D scipy Mathieu   0.4707742453
+    spread of A-D     1.44e-14
+    all round to table (5 decimals): True
+    E T-target at table-5e-6 / table+5e-6: +1.700e-04 / -1.387e-05  sign change: True
+    det M - 1 at root (DOP853): -1.04e-14
+
+k = 0.02
+  eps_-: table 0.20174
+    A DOP853          0.2017392648
+    B RK4 N=4000      0.2017392648
+    B RK4 N=8000      0.2017392648
+    C Hill 121 modes  0.2017392648
+    C Hill  61 modes  0.2017392648
+    D scipy Mathieu   0.2017392648
+    spread of A-D     9.30e-15
+    all round to table (5 decimals): True
+    E T-target at table-5e-6 / table+5e-6: +3.552e-05 / -4.777e-05  sign change: True
+    det M - 1 at root (DOP853): -7.33e-15
+  eps_+: table 0.48745
+    A DOP853          0.4874450932
+    B RK4 N=4000      0.4874450932
+    B RK4 N=8000      0.4874450932
+    C Hill 121 modes  0.4874450932
+    C Hill  61 modes  0.4874450932
+    D scipy Mathieu   0.4874450932
+    spread of A-D     1.42e-14
+    all round to table (5 decimals): True
+    E T-target at table-5e-6 / table+5e-6: +1.815e-06 / -1.930e-04  sign change: True
+    det M - 1 at root (DOP853): -7.22e-15
+
+k = 0.05
+  eps_-: table 0.32304
+    A DOP853          0.3230408211
+    B RK4 N=4000      0.3230408211
+    B RK4 N=8000      0.3230408211
+    C Hill 121 modes  0.3230408211
+    C Hill  61 modes  0.3230408211
+    D scipy Mathieu   0.3230408211
+    spread of A-D     2.83e-14
+    all round to table (5 decimals): True
+    E T-target at table-5e-6 / table+5e-6: +8.295e-05 / -5.955e-05  sign change: True
+    det M - 1 at root (DOP853): +2.22e-16
+  eps_+: table 0.53700
+    A DOP853          0.5369978453
+    B RK4 N=4000      0.5369978453
+    B RK4 N=8000      0.5369978453
+    C Hill 121 modes  0.5369978453
+    C Hill  61 modes  0.5369978453
+    D scipy Mathieu   0.5369978453
+    spread of A-D     1.48e-14
+    all round to table (5 decimals): True
+    E T-target at table-5e-6 / table+5e-6: +6.545e-05 / -1.646e-04  sign change: True
+    det M - 1 at root (DOP853): -1.11e-14
+
+k = 0.1
+  eps_-: table 0.46620
+    A DOP853          0.4662033644
+    B RK4 N=4000      0.4662033644
+    B RK4 N=8000      0.4662033644
+    C Hill 121 modes  0.4662033644
+    C Hill  61 modes  0.4662033644
+    D scipy Mathieu   0.4662033644
+    spread of A-D     1.85e-14
+    all round to table (5 decimals): True
+    E T-target at table-5e-6 / table+5e-6: +1.917e-04 / -3.748e-05  sign change: True
+    det M - 1 at root (DOP853): -9.33e-15
+  eps_+: table 0.61817
+    A DOP853          0.6181702772
+    B RK4 N=4000      0.6181702772
+    B RK4 N=8000      0.6181702772
+    C Hill 121 modes  0.6181702772
+    C Hill  61 modes  0.6181702772
+    D scipy Mathieu   0.6181702772
+    spread of A-D     2.18e-14
+    all round to table (5 decimals): True
+    E T-target at table-5e-6 / table+5e-6: +1.564e-04 / -1.400e-04  sign change: True
+    det M - 1 at root (DOP853): -8.10e-15
+
+largest spread among methods A-D over the table: 2.83e-14
+all 12 table entries reproduced to 5 decimals: True

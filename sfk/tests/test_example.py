@@ -114,7 +114,10 @@ class 例題の検証(unittest.TestCase):
 class 例題の添付(unittest.TestCase):
     def test_添付のスクリプトを打ち直しても_図も数値の記録も_1_バイトも変わらない(self):
         repo = example(self)
-        scripts = [path for path in repo.files("modules") if path.endswith(".py")]
+        # 検証レポートの置き場（`verification/`）のスクリプトは，検証者が書いた記録であり，添付ではない
+        scripts = [
+            path for path in repo.files("modules") if path.endswith(".py") and "/verification/" not in path
+        ]
         self.assertTrue(scripts)
         before = repo.hashes("modules")
         env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1", PYTHONIOENCODING="utf-8")

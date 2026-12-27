@@ -1,0 +1,44 @@
+(1) grid scan
+    k: 448 values in [1.0e-06, 0.100]; eps: 1401 values in [0, 0.7], step 0.0005
+    RK4 2000 vs 4000 steps, max |dT| on a sub-grid: 1.30e-11
+    eps_- < eps_+ for every k: True   (min gap 0.15197 at k = 0.1000)
+    points with eps < eps_-: 161445,  all T > 2: True,  min (T-2) = 4.269e-07
+    points with eps_- < eps < eps_+: 285863,  all |T| < 2: True,  max |T| = 1.999999813
+    points with eps_+ < eps <= 0.7: 180340,  all T < -2: True,  max (T+2) = -4.957e-05
+    sign changes of T-2 per k on the grid: min 1, max 1
+    sign changes of T+2 per k on the grid: min 1, max 1
+    Hill-matrix roots lie in the grid cell of the first sign change: lower True, upper True
+    T decreasing in eps on the whole grid: True
+    T(k, 0) = 2 cosh(2 pi sqrt k): max abs diff 1.28e-13
+    eps_- / sqrt(2k): min 1.000000, max 1.042462
+
+(2) boundedness at sample points (linearised equation)
+    k       eps        where            T          |lambda|max   max_n|M^n| (n<=20000)   max|x| over 300 periods
+    0.001   0.042741   below eps_-      +2.003461  1.060590461     1.0231e+12              2.6890e+09
+    0.001   0.046741   just above eps_- +1.996380  1.000000000     1.1484e+02              1.1484e+02
+    0.001   0.250221   middle           +0.806913  1.000000000     1.0105e+01              1.0104e+01
+    0.001   0.453702   just below eps_+ -1.965227  1.000000000     6.0532e+01              6.0528e+01
+    0.001   0.457702   above eps_+      -2.034915  1.205128353     1.0280e+12              6.6440e+12
+    0.01    0.140038   below eps_-      +2.011389  1.112566445     1.0465e+12              5.1835e+12
+    0.01    0.144038   just above eps_- +1.988450  1.000000000     7.9078e+01              7.9076e+01
+    0.01    0.306406   middle           +0.520958  1.000000000     1.0663e+01              1.0663e+01
+    0.01    0.468774   just below eps_+ -1.963305  1.000000000     6.2247e+01              6.2240e+01
+    0.01    0.472774   above eps_+      -2.036840  1.211238376     1.1474e+12              1.3861e+13
+    0.05    0.321041   below eps_-      +2.028416  1.183376758     1.0746e+12              1.8808e+13
+    0.05    0.325041   just above eps_- +1.971413  1.000000000     7.5691e+01              7.5688e+01
+    0.05    0.430019   middle           +0.234322  1.000000000     1.3986e+01              1.3986e+01
+    0.05    0.534998   just below eps_+ -1.954070  1.000000000     6.9981e+01              6.9977e+01
+    0.05    0.538998   above eps_+      -2.046086  1.238951420     1.1335e+12              5.0799e+12
+    0.1     0.464203   below eps_-      +2.045744  1.237968690     1.2342e+12              5.5000e+12
+    0.1     0.468203   just above eps_- +1.954073  1.000000000     8.3453e+01              8.3450e+01
+    0.1     0.542187   middle           +0.127624  1.000000000     1.8616e+01              1.8614e+01
+    0.1     0.616170   just below eps_+ -1.940818  1.000000000     7.9952e+01              7.9948e+01
+    0.1     0.620170   above eps_+      -2.059351  1.275096181     1.1075e+12              1.4122e+12
+
+(3) wider scan 0 <= eps <= 6, step 1e-3: intervals with |T| < 2
+    k = 0.001  grid points with |T|<2: [0.045, 0.455], [3.760, 3.792]   (RK4 6000 vs 12000 steps, max rel dT 2.2e-11)
+    k = 0.005  grid points with |T|<2: [0.101, 0.462], [3.769, 3.800]   (RK4 6000 vs 12000 steps, max rel dT 3.0e-11)
+    k = 0.01   grid points with |T|<2: [0.143, 0.470], [3.780, 3.811]   (RK4 6000 vs 12000 steps, max rel dT 5.6e-11)
+    k = 0.02   grid points with |T|<2: [0.202, 0.487], [3.803, 3.833]   (RK4 6000 vs 12000 steps, max rel dT 2.6e-11)
+    k = 0.05   grid points with |T|<2: [0.324, 0.536], [3.870, 3.898]   (RK4 6000 vs 12000 steps, max rel dT 3.1e-11)
+    k = 0.1    grid points with |T|<2: [0.467, 0.618], [3.981, 4.005]   (RK4 6000 vs 12000 steps, max rel dT 5.5e-11)

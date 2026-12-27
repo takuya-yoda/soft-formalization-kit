@@ -15,12 +15,12 @@
 
 ## 主張
 有効的な運動方程式 `kapitza-pendulum-eom-eff` が成り立つ限り，
-倒立 $\varphi = \pi$ 周りの運動は
+遅いモード $\Phi$ の倒立 $\Phi = \pi$ 周りの運動は
 $$
 \omega > \frac{\sqrt{2gl}}{a} \quad\Leftrightarrow\quad \varepsilon > \sqrt{2k}
 $$
 で安定になる．
-なお倒立 $\varphi = \pi$ 周りの微小な運動は，角振動数
+なお遅いモード $\Phi$ の倒立 $\Phi = \pi$ 周りの微小な運動は，角振動数
 $$
 \Omega = \omega\sqrt{\frac{\varepsilon^2}{2}-k}
 $$
@@ -28,9 +28,9 @@ $$
 
 
 ## 著者検証
-- Yoda, 手計算, 2026-12-22, @6270e6e5
-- Claude, 数値実験（平均する前の運動方程式を数値的に解いた）, 2026-12-22, @6270e6e5
-- Claude Fable 5.2, 手計算（レポート `verification/2026-12-23_derivation.md`）, 2026-12-23, @6270e6e5
+- Yoda, 手計算, 2026-12-27, @741b4b9e
+- Claude Fable 5.2, 数値実験（平均する前の運動方程式を数値的に解いた）, 2026-12-27, @741b4b9e
+- Claude Fable 5.2, 手計算（レポート `verification/2026-12-27_derivation.md`）, 2026-12-27, @741b4b9e
 
 ## 第三者検証
 未検証

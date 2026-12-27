@@ -126,8 +126,8 @@ class 手順の文書が言う事(unittest.TestCase):
 
     def test_書いた通りの検証レポートは_記録できる(self):
         # 手順の文書の「検証レポートの書き方」の通りに書いた物：全ての節が，箇条書きか「なし」の 1 語．
-        # 「読んだファイル」は，1 項目に 1 つの経路か URL．検証者は，文書の例の形
-        who = re.search(r"検証者には.*?：`([^`]+)` の形", self.body)
+        # 「読んだファイル」は，1 項目に 1 つの経路か URL．検証者は，文書の例の形（例の 1 つ目）
+        who = re.search(r"検証者には.*?：`([^`]+)`", self.body)
         self.assertIsNotNone(who, "検証者の書き方の例が無い")
         read = "\n".join("- " + item for item in (
             self.pair["procedure"], self.pair["material"], self.pair["report"], "https://doi.org/10.1000/182"

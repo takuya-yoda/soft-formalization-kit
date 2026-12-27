@@ -226,6 +226,8 @@ ul.ver li.linked { flex-wrap: wrap; align-items: baseline; row-gap: 2px; padding
 ul.ver li.linked .dot { margin-left: -21px; }
 ul.ver li.linked .how { min-width: 0; max-width: 100%; }
 ul.ver .how .chg { margin-left: 6px; white-space: nowrap; }
+/* 添付の前の区切り：余白と 1 本の線．線の上が，検証の対象（前提・導出・主張）と拠り所（文献）と検証の記録で，線の下の添付は，検証の対象の外．文字は足さない */
+hr.divide { border: 0; border-top: 2px solid var(--ink-3); margin: 32px 0 0; }
 .att { margin: 0 0 14px; }
 .att .lab { font-weight: 600; }
 .att a, .refs a, ul.ver a { color: var(--link); text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; font-size: 13px; }
@@ -792,9 +794,10 @@ function showDetail(keep) {
         <div class="conn" aria-hidden="true"></div>
         <section class="step claim"><h3>主張</h3><div class="body">${b.claim ? md(b.claim, { images: b.images }) : `<span class="none">なし</span>`}</div></section>
       </div>
-      ${ver}
-      <section class="sub"><h3>添付</h3>${att}</section>
       <section class="sub"><h3>文献</h3>${refs}</section>
+      ${ver}
+      <hr class="divide">
+      <section class="sub"><h3>添付</h3>${att}</section>
     </div>`;
   detail.querySelectorAll("[data-go]").forEach(e => e.onclick = () => { select(e.dataset.go); reveal(e.dataset.go); });
   renderMath(detail);

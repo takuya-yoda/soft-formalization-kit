@@ -1,0 +1,16 @@
+(a) remainder |f(pi+x) - c x| / |x|^3, c = k - eps cos(tau); expected |c|/6
+    x        max over samples of | ratio - |c|/6 | / (|c|/6)
+      1e-01  4.999e-04
+      3e-02  4.500e-05
+      1e-02  4.998e-06
+      3e-03  4.481e-07
+      1e-03  1.347e-06
+
+(b) central difference of f in phi at phi = pi versus c
+    max |df/dphi - c| over 200 samples = 7.505e-12
+
+(c) max |f(pi, tau)| over samples = 9.087e-17
+
+(d) sympy series of -(k - eps cos tau) sin(pi + x) in x up to x^3:
+    -x*(k - varepsilon*cos(tau))*(x**2 - 6)/6
+    d/dx at x=0 minus (k - eps cos tau) = 0
