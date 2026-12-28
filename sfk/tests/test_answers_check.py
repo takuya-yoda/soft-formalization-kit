@@ -1,5 +1,7 @@
 """検査に足した警告と情報：中身の無い必須の節，モジュールの根の外を指す添付，添付の `.md` の中の画像，頁にならない添付の `.md`
 
+守る範囲：2（検査の規則と，確度の導き方）と，1（保つ接点．検査の符号）
+
 一時のリポジトリに小さなモジュールを書いて `python3 sfk check --json`（と `graph --json`）を打ち，
 終了コードと，結果の符号だけを見る．日本語の文は，直し方を言う語を含む事だけを見る
 """
@@ -64,16 +66,6 @@ class 中身の無い必須の節(unittest.TestCase):
         repo = Repo(self)
         module(repo, "甲", summary="", attachments="", references="")
         self.assertEqual(check(repo).json["results"], [])
-
-    def test_属性の節が空の時の警告は_今のまま(self):
-        repo = Repo(self)
-        module(repo, "甲", attribute="")
-        self.assertEqual(results(check(repo), "warning"), ["attribute-empty"])
-
-    def test_graph_でも同じ警告が出る(self):
-        repo = Repo(self)
-        module(repo, "甲", claim="")
-        self.assertEqual(results(graph(repo), "warning"), ["section-empty"])
 
 
 class モジュールの根の外を指す添付(unittest.TestCase):

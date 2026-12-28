@@ -1,6 +1,8 @@
 """文書の約束（自動検証の分）：`verify` `record` `config` の `--help`，書式の説明（`sfk/FORMAT.md`），
 窓口の README の節「自動検証」
 
+守る範囲：6（文書が，道具と食い違わない事．`verify` `record` `config` の `--help`，書式の説明，README），1（保つ接点．出力 `verify/<モジュール>/<方法>/`，`verification/` に置く名前，終了コード），3（自動検証が書く範囲．文書が言う通りに，合格の時は 2 つだけを書き，不合格の時は何も書かない事）
+
 文書が言う事と，道具が実際にする事が，食い違わない事を確かめる．文書が書いた打ち方と例を，書かれた通りに
 一時のリポジトリで打ち，文書が言う経路・名前・語を，道具の出力と比べる．自動検証は，`verify` を打ち，
 出力が言う経路に検証レポートを手で書いてから，`record` を打つ（人工知能は呼ばない）．
@@ -668,7 +670,7 @@ class README_の他の節の_自動検証で変わる所(unittest.TestCase):
         procedure = prepare(self, repo, "甲")["procedure"]
         self.assertIn("`{}`".format(procedure), part)
         # 合否の規則の在り処は，`record --help` が言う物と同じ
-        (rules,) = set(re.findall(r"`(sfk/[a-z_]+\.py)`", part))
+        (rules,) = set(re.findall(r"`(sfk/(?:[a-z_]+/)*[a-z_]+\.py)`", part))
         self.assertIn("合否の規則は {} に在る".format(rules), usage_of(repo, "record"))
         self.assertTrue(repo.path(rules).is_file())
 

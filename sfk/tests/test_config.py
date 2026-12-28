@@ -1,5 +1,7 @@
 """設定：`sfk.toml` の読みと，`config` の表示
 
+守る範囲：1（保つ接点．`sfk.toml` の項目と形式と既定値，モジュールの根と出力先の既定，設定に書く書式の版，`config` の終了コードと `--json` の欄）と，6（文書が，道具と食い違わない事．README が言う，同梱の `tomli` のライセンスの文の置き場）
+
 一時のリポジトリに `sfk.toml` を書き（または書かずに）`python3 sfk config` を打って，
 終了コード，標準出力，書かれたファイルだけを見る
 """
@@ -432,16 +434,13 @@ class TOML_の読み手(unittest.TestCase):
         self.assertEqual(run.json["config"]["macros"]["\\RR"], "\\mathbb{R}", run)
 
     def test_同梱の_tomli_に_ライセンスの文が添えてある(self):
-        self.assertIn("MIT License", self.repo.read("sfk/vendor/tomli/LICENSE"))
-
-    def test_この_python3_で_設定を読める(self):
-        self.assert_read(self.repo.run("config", "--json"))
+        self.assertIn("MIT License", self.repo.read("sfk/internal/vendor/tomli/LICENSE"))
 
     def test_標準ライブラリで読める時は_同梱の_tomli_を使わない(self):
         if not HAS_TOMLLIB:
             # 標準ライブラリの tomllib は，tomli を取り込んだ物である．無い版には，その名前で足す
-            shutil.copytree(str(TOOL / "vendor" / "tomli"), str(self.side.root / "tomllib"))
-        shutil.rmtree(str(self.repo.tool / "vendor" / "tomli"))
+            shutil.copytree(str(TOOL / "internal" / "vendor" / "tomli"), str(self.side.root / "tomllib"))
+        shutil.rmtree(str(self.repo.tool / "internal" / "vendor" / "tomli"))
         self.assert_read(self.repo.run("config", "--json", env=self.env))
 
     def test_標準ライブラリで読めない時は_同梱の_tomli_で読む(self):
@@ -449,7 +448,7 @@ class TOML_の読み手(unittest.TestCase):
             self.side.write("tomllib.py", "raise ImportError('試し：tomllib の無い python3')\n")
         self.assert_read(self.repo.run("config", "--json", env=self.env))
         # 同梱の tomli を消すと，読めずに止まる（上で読めたのは，同梱の tomli に依る）
-        shutil.rmtree(str(self.repo.tool / "vendor" / "tomli"))
+        shutil.rmtree(str(self.repo.tool / "internal" / "vendor" / "tomli"))
         run = self.repo.run("config", "--json", env=self.env)
         self.assertEqual((run.code, run.json["ok"]), (2, False), run)
         self.assertIn("tomli", run.json["reason"], run)

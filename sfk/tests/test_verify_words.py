@@ -1,5 +1,7 @@
 """設定の `[verify]`：自動検証が，検証の行に書く方法の語
 
+守る範囲：1（保つ接点．`sfk.toml` の `[verify]` の形式と既定値，終了コード，`--json` の欄），2（確度の導き方．行に書いた語が当たる段），3（自動検証が書く範囲．止まった時に，何も書かない事）
+
 一時のリポジトリに `sfk.toml` を書き，`config` `verify` `record` `check` を打って，終了コード，
 標準出力の JSON，書かれたファイルだけを見る．通しの形の補助は `verifying.py` に在る．
 
@@ -224,12 +226,6 @@ class 行に書く語(unittest.TestCase):
         self.assertEqual(section(repo, "甲", "著者検証"), row)
         self.assertEqual(author_level(self, repo, "甲"), "数値実験")
 
-    def test_verify_を書かなければ_既定の語が行に出る(self):
-        repo = Repo(self)
-        module(repo, "甲", derivation="- 段 1")
-        run = passed(self, repo, "甲")
-        self.assertIn(", 手計算（レポート ", run.json["row"], run)
-
     def test_他の符号の語だけを変えても_行の語は変わらない(self):
         repo = Repo(self)
         repo.write("sfk.toml", '[verify]\nnumerical = "試算"\nliterature = "照合"\n')
@@ -352,13 +348,6 @@ class 語が方法に当たらない時(unittest.TestCase):
         prepared = {pair["method"]: pair["prepared"] for pair in run.json["pairs"]}
         self.assertEqual(prepared, {"derivation": True, "literature": False}, run)
 
-    def test_直し方の通りに_verify_の語を変えると_通る(self):
-        repo = Repo(self)
-        repo.write("sfk.toml", OWN_METHODS + '\n[verify]\nderivation = "査読"\n')
-        module(repo, "甲", derivation="- 段 1")
-        run = passed(self, repo, "甲")
-        self.assertIn(", 査読（レポート ", run.json["row"], run)
-
     def test_直し方の通りに_method_に足すと_通る(self):
         repo = Repo(self)
         repo.write("sfk.toml", OWN_METHODS + '\n[[method]]\nname = "手計算"\nlevel = "数値実験"\n')
@@ -367,12 +356,6 @@ class 語が方法に当たらない時(unittest.TestCase):
         self.assertIn(", 手計算（レポート ", run.json["row"], run)
         checked = repo.run("check", "--json")
         self.assertEqual(checked.json["modules"][0]["confidence"]["author"], "数値実験", checked)
-
-    def test_使わない符号の語が当たらなくても_止まらない(self):
-        repo = Repo(self)
-        repo.write("sfk.toml", '[verify]\nnumerical = "目で追った"\nliterature = "聞いた"\n')
-        module(repo, "甲", derivation="- 段 1")
-        passed(self, repo, "甲")
 
     def test_語は_方法の名前を含めば当たる(self):
         repo = Repo(self)

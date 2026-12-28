@@ -1,5 +1,7 @@
 """削除：`uninstall`
 
+守る範囲：5（削除が，利用者の物を変えない事）と，1（保つ接点．`uninstall` の引数と `--json` の欄，出力の一覧 `sfk-written.json`）
+
 導入先の CLI で打つ．既定は試行で，`--apply` を付けた時だけ消す．
 出力先の「前回書いた物の一覧」（`sfk-written.json`）は，出力の部品の代わりに，テストが書く
 """
@@ -60,7 +62,7 @@ class 試行(unittest.TestCase):
         self.assertEqual(run.json["root"], str(target.root), run)
         outputs = ["sfk/out/check.md", "sfk/out/pages/甲.html", "sfk/out/" + WRITTEN]
         self.assertEqual(run.json["files"], sorted(tool_paths(target) + outputs), run)
-        for folder in ("sfk", "sfk/commands", "sfk/out", "sfk/out/pages", ".claude", ".agents/skills/soft-formalization"):
+        for folder in ("sfk", "sfk/internal/commands", "sfk/out", "sfk/out/pages", ".claude", ".agents/skills/soft-formalization"):
             self.assertIn(folder, run.json["folders"], run)
         self.assertEqual(run.json["modified"], [], run)
         self.assertEqual(run.json["remaining"], [], run)
@@ -94,7 +96,7 @@ class 実行(unittest.TestCase):
         self.assertEqual(target.hashes(), {path: before[path] for path in mine})
         # 空になった親のフォルダも消える．利用者の物が在るフォルダは残る
         self.assertEqual(folders(target), [".claude", "modules", "modules/甲"])
-        for folder in ("sfk", "sfk/commands", ".agents", ".claude/skills"):
+        for folder in ("sfk", "sfk/internal/commands", ".agents", ".claude/skills"):
             self.assertIn(folder, run.json["folders"], run)
         self.assertNotIn(".claude", run.json["folders"], run)
 
@@ -151,13 +153,13 @@ class 実行(unittest.TestCase):
     def test_Python_のキャッシュも消える(self):
         target = installed(self)
         target.write("sfk/tests/__pycache__/support.cpython-39.pyc", b"\x00")
-        target.write("sfk/commands/__pycache__/check.cpython-313.pyc", b"\x00")
+        target.write("sfk/internal/commands/__pycache__/check.cpython-313.pyc", b"\x00")
         target.write("sfk/__pycache__/利用者の物.txt", "キャッシュでない物は残す\n")
         run = target.run("uninstall", "--apply", "--json")
         self.assertEqual(run.code, 0, run)
         self.assertEqual(target.files(), ["sfk/__pycache__/利用者の物.txt"])
         self.assertEqual(folders(target), ["sfk", "sfk/__pycache__"])
-        for path in ("sfk/tests/__pycache__/support.cpython-39.pyc", "sfk/commands/__pycache__/check.cpython-313.pyc"):
+        for path in ("sfk/tests/__pycache__/support.cpython-39.pyc", "sfk/internal/commands/__pycache__/check.cpython-313.pyc"):
             self.assertIn(path, run.json["files"], run)
 
     @unittest.skipIf(sys.pycache_prefix is not None, "この python3 は，キャッシュを道具のフォルダの外に書く")
@@ -168,19 +170,19 @@ class 実行(unittest.TestCase):
         self.assertEqual(run.code, 0, run)
         self.assertEqual(target.files(), ["sfk.toml"])
         self.assertEqual(folders(target), [])
-        self.assertTrue([path for path in run.json["files"] if re.search(r"sfk/__pycache__/common\..*\.pyc$", path)], run)
+        self.assertTrue([path for path in run.json["files"] if re.search(r"sfk/internal/core/__pycache__/common\..*\.pyc$", path)], run)
 
     def test_利用者が足したファイルと_そのフォルダは残る(self):
         target = installed(self)
-        mine = ["sfk/利用者のメモ.txt", "sfk/commands/利用者の物.py", ".claude/skills/soft-formalization/利用者の物.md"]
+        mine = ["sfk/利用者のメモ.txt", "sfk/internal/commands/利用者の物.py", ".claude/skills/soft-formalization/利用者の物.md"]
         for path in mine:
             target.write(path, "利用者の物\n")
         before = target.hashes()
         run = target.run("uninstall", "--apply", "--json")
         self.assertEqual(run.code, 0, run)
         self.assertEqual(target.hashes(), {path: before[path] for path in mine})
-        self.assertEqual(folders(target), [".claude", ".claude/skills", ".claude/skills/soft-formalization", "sfk", "sfk/commands"])
-        self.assertEqual(run.json["remaining"], ["sfk/commands/利用者の物.py", "sfk/利用者のメモ.txt"], run)
+        self.assertEqual(folders(target), [".claude", ".claude/skills", ".claude/skills/soft-formalization", "sfk", "sfk/internal", "sfk/internal/commands"])
+        self.assertEqual(run.json["remaining"], ["sfk/internal/commands/利用者の物.py", "sfk/利用者のメモ.txt"], run)
 
     def test_既に消されている道具の物が在っても_進む(self):
         target = installed(self)
@@ -195,7 +197,7 @@ class 実行(unittest.TestCase):
     def test_道具のフォルダの中から打っても_同じに消える(self):
         target = installed(self)
         target.write("modules/甲/甲.md", "# 甲\n")
-        run = target.run("uninstall", "--apply", "--json", cwd="sfk/commands")
+        run = target.run("uninstall", "--apply", "--json", cwd="sfk/internal/commands")
         self.assertEqual(run.code, 0, run)
         self.assertEqual(target.files(), ["modules/甲/甲.md"])
 

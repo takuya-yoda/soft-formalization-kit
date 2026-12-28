@@ -1,5 +1,7 @@
 """自動検証の組：`verify` が，モジュールと方法の符号の組を決め，当てはまらない組を外す
 
+守る範囲：1（保つ接点．`verify` の引数，終了コード，`--json` の欄，組を外した理由の符号）と，3（自動検証が書く範囲．外した組と，止まった時に，何も作らない事）
+
 一時のリポジトリで `python3 sfk verify <モジュール>… [--method <符号>…] --json` を打って，終了コード，JSON，
 書かれたファイルだけを見る．検証の資料と雛形の中身は `test_verify.py`，記録の側は `test_record_methods.py`
 """
@@ -31,15 +33,7 @@ def excluded(run):
 
 
 class 方法の既定(unittest.TestCase):
-    def test_導出の在るモジュールは_derivation_導出が_なし_のモジュールは_literature(self):
-        repo = with_bib(self)
-        module(repo, "甲", derivation="- 段 1", references="- k")
-        module(repo, "乙", derivation="なし", references="- k")
-        run = repo.run("verify", "甲", "乙", "--json")
-        self.assertEqual(run.code, 0, run)
-        self.assertEqual(prepared(run), [("甲", "derivation"), ("乙", "literature")], run)
-
-    def test_属性を入れ替えても_既定は変わらない(self):
+    def test_導出の在るモジュールは_derivation_導出が_なし_のモジュールは_literature_属性には依らない(self):
         for first, second in (("- 結果", "- 定義"), ("- 定義", "- 結果")):
             with self.subTest(first=first):
                 repo = with_bib(self)

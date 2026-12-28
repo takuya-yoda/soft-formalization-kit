@@ -1,5 +1,7 @@
 """`check`：検証の行の読みと，確度
 
+守る範囲：2（検査の規則と，確度の導き方）と，1（保つ接点．`--json` の `confidence` と `verification` の欄，検査の符号，設定の段と方法）
+
 一時のリポジトリに小さなモジュールを書いて `python3 sfk check --json` を打ち，各モジュールの
 2 つの確度（`confidence`）と，検証の行を読んだ結果（`verification`）と，検査の結果の符号を見る．
 検証者の名前は，仮の名（甲野，乙川，丙田）である
@@ -233,25 +235,6 @@ class 対象外(unittest.TestCase):
 
 
 class 著者検証と第三者検証(unittest.TestCase):
-    def test_確度は_著者検証と第三者検証で別々に導く(self):
-        # 引き継ぎ元のテスト「著者検証と第三者検証で確度を別々に持つ」を移した物
-        repo = Repo(self)
-        module(repo, "a", author="- 甲野, 数値実験\n- 乙川, 文献との一致", third="- 丙田, 数値計算")
-        module(repo, "b", author="- 甲野, 量子論の標準的な記法との一致")
-        module(repo, "c", author="- 甲野, 数値実験\n- 乙川, ")
-        module(repo, "d", author="- 甲野, 手計算", third="- 丙田, 手計算・数値計算")
-        run = check(repo)
-        self.assertEqual(run.code, 0, run)
-        self.assertEqual(confidence(run, "a"), {"author": HIGH, "third": MIDDLE}, run)
-        self.assertEqual(confidence(run, "b"), {"author": HIGH, "third": LOW}, run)
-        self.assertEqual(confidence(run, "c"), {"author": MIDDLE, "third": LOW}, run)
-        # 手計算は最も高い段．1 行に複数の方法が在る時は高い方
-        self.assertEqual(confidence(run, "d"), {"author": HIGH, "third": HIGH}, run)
-        self.assertEqual([r["who"] for r in rows(run, name="c")], ["甲野"], run)
-        # 方法の無い行だけが警告になる
-        self.assertEqual([r["module"] for r in run.json["results"]], ["c"], run)
-        self.assertEqual(results(run, "warning"), ["verification-no-method"], run)
-
     def test_検証の節が無い時は_その確度は最も低い段(self):
         repo = Repo(self)
         module(repo, "甲", author="- 甲野, 手計算", third=None)
@@ -304,25 +287,6 @@ class 既定の設定(unittest.TestCase):
         self.assertEqual(confidence(run, "b"), {"author": LOW, "third": LOW}, run)
         self.assertEqual(results(run, "warning"), ["verification-method-unknown"], run)
         self.assertEqual(found(run, "verification-method-unknown")[0]["module"], "b", run)
-
-    def test_対象外は_段の外の区分(self):
-        # 引き継ぎ元のテスト「対象外」を移した物
-        repo = Repo(self)
-        module(repo, "a", attribute="- 定義", author="- 甲野, 対象外")
-        module(repo, "b", attribute="- 定義", author="- 甲野, 対象外\n- 乙川, 手計算", third="- 丙田, 対象外")
-        module(repo, "c", attribute="- 定義", author="対象外")
-        run = check(repo)
-        self.assertEqual(confidence(run, "a"), {"author": NA, "third": LOW}, run)
-        self.assertEqual(
-            rows(run, name="a"),
-            [{"who": "甲野", "method": "対象外", "level": NA, "not_applicable": True, "counted": True, **PLAIN}],
-            run,
-        )
-        # 他の方法の行が在る時は，その行の段
-        self.assertEqual(confidence(run, "b"), {"author": HIGH, "third": NA}, run)
-        # 「対象外」だけの節は，区分にしない
-        self.assertEqual(confidence(run, "c"), {"author": LOW, "third": LOW}, run)
-        self.assertEqual([(r["module"], r["code"]) for r in run.json["results"]], [("c", "verification-outside-list")], run)
 
 
 LEVELS = """

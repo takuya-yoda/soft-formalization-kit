@@ -1,7 +1,11 @@
 """自動検証の用意：`verify` が，作業の置き場に，検証の資料と検証レポートの雛形を作る
 
+守る範囲：3（合否の規則と，自動検証が書く範囲．検証の資料に入る物と指紋，`verify` がモジュールの根の下に書かない事）と，1（保つ接点．`verify` の `--json` の欄と，出力 `verify/<モジュール>/<方法>/`）
+
 一時のリポジトリで `python3 sfk verify <モジュール> --json` を打って，終了コード，JSON，書かれたファイルだけを見る．
-通しの形（`verify` → 検証レポートを手で書く → `record`）の補助は `verifying.py` に在る．記録の側は `test_record.py`
+通しの形（`verify` → 検証レポートを手で書く → `record`）の補助は `verifying.py` に在る．記録の側は `test_record.py`．
+ここで見るのは，対象のモジュールの節と，雛形である．上流，文献，画像，絶対の経路が出ない事は `test_material.py`，
+組の決め方と，無いモジュール名は `test_verify_pairs.py`，出力先を変えた時は `test_workspace.py` が見る
 """
 import datetime
 import re
@@ -38,32 +42,6 @@ class 作業の置き場(unittest.TestCase):
         self.assertTrue(pair["workspace"].startswith("sfk/out/"), run)
         # モジュールの根の下には，何も書かない
         self.assertEqual(changed(before, under_modules(repo)), [])
-
-    def test_設定で出力先を変えると_作業の置き場は_その下に出来る(self):
-        repo = Repo(self)
-        repo.write("sfk.toml", 'out = "build/sfk"\n')
-        module(repo, "甲", derivation="- 段 1")
-        pair = prepare(self, repo, "甲")
-        self.assertTrue(pair["workspace"].startswith("build/sfk/"), pair)
-        self.assertIn(pair["material"], repo.files("build"))
-
-    def test_人向けの出力は_3_つの経路を言う(self):
-        repo = Repo(self)
-        module(repo, "甲", derivation="- 段 1")
-        pair = prepare(self, repo, "甲")
-        run = repo.run("verify", "甲")
-        self.assertEqual((run.code, run.stderr), (0, ""), run)
-        for key in ("material", "report", "workspace"):
-            self.assertIn(pair[key], run.stdout, run)
-
-    def test_無いモジュールは_終了コード_2_で_何も作らない(self):
-        repo = Repo(self)
-        module(repo, "甲", derivation="- 段 1")
-        before = repo.files()
-        run = repo.run("verify", "無い", "--json")
-        self.assertEqual(run.code, 2, run)
-        self.assertEqual(run.json["unknown"], ["無い"], run)
-        self.assertEqual(repo.files(), before)
 
 
 def full(repo, name="甲", **parts):
@@ -114,17 +92,6 @@ class 検証の資料(unittest.TestCase):
         for mark in ("結果", "要約の目印", "`乙`", "前提の目印", "導出の目印", "主張の目印", "文献の目印"):
             self.assertIn(mark, text)
 
-    def test_直接の前提が参照するモジュールの_名前と主張の節が入る(self):
-        repo = Repo(self)
-        full(repo)
-        premise(repo)
-        text = self.material(repo)
-        self.assertRegex(text, r"(?m)^#+ 乙$")
-        self.assertIn("乙の主張の目印", text)
-        # 参照するモジュールの，主張の他の節は入らない
-        for mark in ("乙の前提の目印", "乙の導出の目印", "乙の検証の目印"):
-            self.assertNotIn(mark, text)
-
     def test_著者検証_第三者検証_添付の節と_添付のファイルは入らない(self):
         repo = Repo(self)
         full(repo)
@@ -135,40 +102,10 @@ class 検証の資料(unittest.TestCase):
         for section in ("著者検証", "第三者検証", "添付"):
             self.assertNotRegex(text, r"(?m)^#+ {}$".format(section))
 
-    def test_前提に引いていないモジュールは入らない(self):
-        repo = Repo(self)
-        full(repo)
-        premise(repo)
-        module(repo, "丙", claim="丙の主張の目印")
-        self.assertNotIn("丙の主張の目印", self.material(repo))
-
-    def test_絶対の経路が出ない(self):
-        repo = Repo(self)
-        full(repo)
-        premise(repo)
-        self.assertNotIn(str(repo.root), self.material(repo))
-
 
 class 検証の資料の指紋(unittest.TestCase):
     def fingerprint(self, repo, name="甲"):
         return prepare(self, repo, name)["fingerprint"]
-
-    def test_指紋は_JSON_と_雛形の対象の節に出る(self):
-        repo = Repo(self)
-        full(repo)
-        premise(repo)
-        pair = prepare(self, repo, "甲")
-        self.assertRegex(pair["fingerprint"], r"^[0-9a-f]{16}$")
-        self.assertEqual(subject(repo.read(pair["report"]))["検証の資料の指紋"], pair["fingerprint"])
-
-    def test_同じ中身なら_打ち直しても_別のリポジトリでも_同じ指紋になる(self):
-        found = []
-        for _ in range(2):
-            repo = Repo(self)
-            full(repo)
-            premise(repo)
-            found += [self.fingerprint(repo), self.fingerprint(repo)]
-        self.assertEqual(len(set(found)), 1, found)
 
     def test_資料に入る節を変えると_指紋が変わる(self):
         repo = Repo(self)
@@ -192,16 +129,6 @@ class 検証の資料の指紋(unittest.TestCase):
         with self.subTest(change="前提が参照するモジュールの主張"):
             premise(repo, claim="乙の別の主張")
             self.assertNotEqual(self.fingerprint(repo), base)
-
-    def test_検証の節と_添付を変えても_指紋は変わらない(self):
-        repo = Repo(self)
-        full(repo)
-        premise(repo)
-        base = self.fingerprint(repo)
-        full(repo, author="未検証", third="- 丁原, 手計算", attachments="- 別の添付 `note.md`")
-        repo.write("modules/甲/note.md", "書き換えた添付\n")
-        premise(repo, derivation="- 乙の別の導出", author="未検証")
-        self.assertEqual(self.fingerprint(repo), base)
 
 
 class 検証レポートの雛形(unittest.TestCase):

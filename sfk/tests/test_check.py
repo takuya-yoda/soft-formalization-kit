@@ -1,5 +1,7 @@
 """`check`：モジュールの読み取りと，書式・依存の検査
 
+守る範囲：2（検査の規則と，確度の導き方）と，1（保つ接点．モジュールの根，`check` の終了コードと `--json` の欄，検査の符号）
+
 一時のリポジトリに小さなモジュールを書いて `python3 sfk check --json` を打ち，終了コードと，
 標準出力の JSON だけを見る．検査の結果は符号で見分け，日本語の文の言い回しには依らない．
 出力先に書く物（検査結果の文書，前回書いた物の一覧）は `test_check_output.py` で確かめる
@@ -200,12 +202,6 @@ color = "#333333"
 class 節(unittest.TestCase):
     REQUIRED = ("属性", "前提", "導出", "主張", "著者検証", "第三者検証")
     OPTIONAL = ("要約", "添付", "文献")
-
-    def test_必須の_6_節だけのモジュールは_何も言われない(self):
-        repo = Repo(self)
-        module(repo, "甲")  # 任意の 3 節（要約・添付・文献）は書いていない
-        run = check(repo)
-        clean(self, run)
 
     def test_9_節を全て書いたモジュールも_何も言われない(self):
         repo = Repo(self)

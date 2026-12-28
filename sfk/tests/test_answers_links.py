@@ -1,5 +1,7 @@
 """道具の物がシンボリックリンクに置き換えられている時の，`update` `uninstall` `install`
 
+守る範囲：5（導入・更新・削除が，利用者の物を変えない事．リンクの先の物に，書かず，消さない事），1（保つ接点．止まった時の `--json` の欄 `links` `existing`），6（文書が，道具と食い違わない事．`update --help`）
+
 道具の物（目録に載った経路）や，`sfk/` の中の途中のフォルダが，他所へのリンクに置き換えられていると，
 そこへ書く・そこを消す事は，リンクの先の物（利用者のモジュールかも知れない）を変える事になる．
 `update` と `uninstall` は，リンクの先に触れない．見るのは，終了コードと，前後のファイルの中身だけである
@@ -135,14 +137,14 @@ class 残した後(unittest.TestCase):
     def test_残した後に_同じ版で打ち直すと_止まる(self):
         # --help に書いた通りである事を，打って確かめる
         target = installed(self)
-        target.write("sfk/common.py", target.read("sfk/common.py") + "# 利用者の直し\n")
+        target.write("sfk/internal/core/common.py", target.read("sfk/internal/core/common.py") + "# 利用者の直し\n")
         source = newer(self)
-        self.assertEqual(source.run("update", target.root, "--keep", "sfk/common.py").code, 0)
-        run = source.run("update", target.root, "--json", "--overwrite", "sfk/common.py")
+        self.assertEqual(source.run("update", target.root, "--keep", "sfk/internal/core/common.py").code, 0)
+        run = source.run("update", target.root, "--json", "--overwrite", "sfk/internal/core/common.py")
         self.assertEqual(run.code, 2, run)
         self.assertEqual((run.json["installed"], run.json["available"]), ("99.0.0", "99.0.0"), run)
         # 配布元の同じファイルを手で写すと，直されたファイルでなくなる
-        target.write("sfk/common.py", source.read("sfk/common.py"))
+        target.write("sfk/internal/core/common.py", source.read("sfk/internal/core/common.py"))
         run = target.run("uninstall", "--json")
         self.assertEqual((run.code, run.json["modified"]), (0, []), run)
 
@@ -185,17 +187,17 @@ class 削除(unittest.TestCase):
     def test_道具のフォルダの中の途中のフォルダがリンクの時は_何も消さずに止まる(self):
         # リンクのフォルダを通して消すと，リンクの先のファイルが消える
         target = installed(self)
-        for path in target.files("sfk/vendor/markdown-it"):
+        for path in target.files("sfk/internal/vendor/markdown-it"):
             target.write("modules/甲/markdown-it/" + path.split("/")[-1], target.path(path).read_bytes())
             target.path(path).unlink()
-        target.path("sfk/vendor/markdown-it").rmdir()
-        link(self, target, "sfk/vendor/markdown-it", "modules/甲/markdown-it")
+        target.path("sfk/internal/vendor/markdown-it").rmdir()
+        link(self, target, "sfk/internal/vendor/markdown-it", "modules/甲/markdown-it")
         before = state(target)
         for options in ((), ("--apply",), ("--apply", "--include-modified")):
             with self.subTest(options=options):
                 run = target.run("uninstall", "--json", *options)
                 self.assertEqual(run.code, 2, run)
-                self.assertEqual(run.json["links"], ["sfk/vendor/markdown-it"], run)
+                self.assertEqual(run.json["links"], ["sfk/internal/vendor/markdown-it"], run)
                 self.assertIn("リンクを外して", run.json["reason"], run)
                 self.assertEqual(state(target), before, run)
 

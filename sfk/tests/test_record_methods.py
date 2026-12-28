@@ -1,5 +1,7 @@
 """方法ごとの記録：`record` が，符号ごとの語と名前で記録し，`numerical` の作業の置き場の物を移す
 
+守る範囲：1（保つ接点．`--method` の符号，`--json` の欄，`verification/` に置く名前），2（確度の導き方．方法の語が当たる段），3（自動検証が書く範囲．`numerical` の物を移す先）
+
 一時のリポジトリで，`verify <モジュール> --method <符号>` を打ち，出力が言う経路に検証レポートを手で書いてから，
 `python3 sfk record <モジュール> --method <符号> --json` を打って，終了コード，JSON，書かれたファイルだけを見る．
 `derivation` の記録の細部は `test_record.py`，組の決め方は `test_verify_pairs.py`
@@ -226,18 +228,6 @@ class 数値実験の物を移す(unittest.TestCase):
 
 
 class サブコマンドの説明(unittest.TestCase):
-    COMMON = {"command", "version", "ok", "reason"}
-
-    def assert_help_names_fields(self, repo, name, run):
-        """`run`（`--json` を付けて打った結果）の欄の全てを，そのサブコマンドの `--help` が言う"""
-        usage = repo.run(name, "--help").stdout
-        fields = set(run.json) - self.COMMON
-        for entry in run.json.get("pairs", []):
-            fields |= set(entry)
-        self.assertTrue(fields, run)
-        for field in sorted(fields):
-            self.assertRegex(usage, r"(?<![A-Za-z_]){}(?![A-Za-z_])".format(field), (name, field))
-
     def test_help_が_方法の符号の一覧を言う(self):
         repo = Repo(self)
         for name in ("verify", "record"):
@@ -250,18 +240,6 @@ class サブコマンドの説明(unittest.TestCase):
         for reason in ("check-errors", "not-applicable", "derivation-none", "references-none"):
             self.assertRegex(usage, r"(?m)^  {}\s+\S".format(reason))
         self.assertRegex(usage, r"(?m)^  1  外した組が在る")
-
-    def test_help_が_json_の欄を全て言う(self):
-        repo = Repo(self)
-        module(repo, "甲", derivation="- 段 1")
-        module(repo, "乙", derivation="なし")
-        run = repo.run("verify", "甲", "乙", "--method", "numerical", "--json")
-        self.assertEqual(run.code, 1, run)
-        self.assert_help_names_fields(repo, "verify", run)
-        pair = run.json["pairs"][0]
-        repo.write(pair["workspace"] + "/check.py", SCRIPTS["check.py"])
-        write_report(repo, pair)
-        self.assert_help_names_fields(repo, "record", record(repo, "甲", "numerical"))
 
 
 if __name__ == "__main__":

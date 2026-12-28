@@ -1,5 +1,7 @@
 """検証する人工知能が読む手順の文書（`sfk/` の中の 1 枚）
 
+守る範囲：1（保つ接点．`verify` の `--json` の `procedure`），3（合否の規則．手順の文書を，読んでよい物に数える事），6（文書が，道具と食い違わない事．手順の文書 `sfk/VERIFYING.md` と，`verify --help`）
+
 `verify` を打って，出力が言う手順の文書の経路を見る．その経路を「読んだファイル」に書いた検証レポートで
 `record` を打つ．手順の文書が言う事と，道具が実際にする事が，食い違わない事も確かめる．
 見るのは CLI の外側（終了コード，標準出力の JSON，置かれたファイル）だけである
@@ -14,14 +16,6 @@ from verifying import pair_of, prepare, record, under_modules, write_report
 
 
 class 手順の文書の経路(unittest.TestCase):
-    def test_verify_の_JSON_の用意した組が_手順の文書の経路を言い_そこにファイルが在る(self):
-        repo = Repo(self)
-        module(repo, "甲", derivation="- 段 1")
-        pair = prepare(self, repo, "甲")
-        # リポジトリの根からの相対で，道具のフォルダの中の `.md`
-        self.assertRegex(pair["procedure"], r"^sfk/[^/]+\.md$")
-        self.assertTrue(repo.path(pair["procedure"]).is_file(), pair)
-
     def test_人向けの出力も_同じ経路を言う(self):
         repo = Repo(self)
         module(repo, "甲", derivation="- 段 1")

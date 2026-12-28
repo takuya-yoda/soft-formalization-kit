@@ -1,8 +1,10 @@
 """検証の資料の全体：`verify` が作る検証の資料に，何が，どの区分で入るかと，指紋が何で変わるか
 
+守る範囲：3（合否の規則．読んでよい物を決める検証の資料の中身と，資料が変わった事を見分ける指紋）
+
 一時のリポジトリで `python3 sfk verify <モジュール> --json` を打って，JSON の指紋と，書かれた検証の資料の
-ファイルだけを見る．対象のモジュールの節と，直接の前提の主張が入る事は `test_verify.py` が見ている．
-ここでは，その他の上流，文献の項目，画像，書式に無い節と，指紋を見る．画像の中身と指紋は `test_material_images.py` が見る
+ファイルだけを見る．対象のモジュールの節が入る事は `test_verify.py` が見ている．
+ここでは，上流（直接の前提と，その他），文献の項目，画像，書式に無い節と，指紋を見る．画像の中身と指紋は `test_material_images.py` が見る
 
 ここの `.bib` は，テストの為に作った仮の文献である（著者も誌名も実在しない）
 """
@@ -419,9 +421,6 @@ class 指紋が変わる違い(unittest.TestCase):
 
     def test_その他の上流の主張(self):
         self.assertTrue(self.changed(lambda repo: module(repo, "甲", claim="甲の別の主張")))
-
-    def test_直接の前提の主張(self):
-        self.assertTrue(self.changed(lambda repo: module(repo, "乙", premises="- `甲`", claim="乙の別の主張")))
 
     def test_引いた_bib_の項目(self):
         self.assertTrue(self.changed(lambda repo: repo.write("refs.bib", "@misc{k,\n  title = {U},\n}\n")))

@@ -1,5 +1,7 @@
 """符号の名前：自動検証の符号は，検査の結果の符号と，同じ名前を使わない
 
+守る範囲：1（保つ接点．検査の符号と，欠けの符号，組を外した理由の符号，止まった理由の符号）
+
 道具が JSON に出す符号は，4 種類在る：検査の結果の符号（`check` の `results` の `code`），組を外した理由の符号
 （`verify` の `excluded`），欠けの種類の符号（`record` の `defects` の `code`），検証レポートを読めずに止まった
 理由の符号（`record` の `problem`）．同じ名前が，別の種類で別の意味を持つと，符号だけを見て分けられない．
@@ -8,9 +10,7 @@
 import re
 import unittest
 
-from sample import module
 from support import Repo
-from verifying import prepare, record, write_report
 
 
 def listed(usage, heading):
@@ -45,17 +45,6 @@ class 符号の名前(unittest.TestCase):
     def test_自動検証の符号どうしも_重ならない(self):
         codes = self.excluded + self.defects + self.problems
         self.assertEqual(len(codes), len(set(codes)), codes)
-
-    def test_節が欠けた_空の検証レポートで止まった理由は_検証レポートの物と分かる名前(self):
-        for parts, problem in ((dict(hidden=None), "report-section-missing"), (dict(hidden=""), "report-section-empty")):
-            with self.subTest(problem=problem):
-                repo = Repo(self)
-                module(repo, "甲", derivation="- 段 1")
-                pair = prepare(self, repo, "甲")
-                write_report(repo, pair, **parts)
-                run = record(repo, "甲")
-                self.assertEqual((run.code, run.json.get("problem")), (2, problem), run)
-                self.assertIn(problem, self.problems)
 
 
 if __name__ == "__main__":

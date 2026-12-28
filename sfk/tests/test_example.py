@@ -1,5 +1,7 @@
 """例題（カピッツァの振り子）：道具の隣に置いた例題が，検査を誤りも警告も無く通り，依存図になる事
 
+守る範囲：6（文書が，道具と食い違わない事．README が見せる例題が，検査を誤りも警告も無く通り，依存図になり，README が言う物（未検証の主張，検証の記録，`python3` だけで動く添付）を持つ事）と，1（保つ接点．例題の `sfk.toml` と `refs.bib`）
+
 例題は，道具（`sfk/`）の 1 つ上に在る：モジュールの根 `modules/`，設定 `sfk.toml`，文献の `.bib`．
 これらを一時のリポジトリに写し，そこで道具を打って，終了コード，標準出力の JSON，書かれたファイル
 だけを見る（例題の在るフォルダには，何も書かない）
@@ -24,7 +26,7 @@ MARK = "modules/kapitza-pendulum/kapitza-pendulum.md"
 EXISTS = (HOME / MARK).is_file()
 NEEDS_EXAMPLE = unittest.skipUnless(EXISTS, "例題が無い（道具の隣に {} が無い）".format(MARK))
 
-# 既定の属性（`sfk/config.py` の既定値と同じ並び）と，例題が必ず使う属性，最も低い段
+# 既定の属性（`sfk/internal/core/config.py` の既定値と同じ並び）と，例題が必ず使う属性，最も低い段
 ATTRIBUTES = ["共通認識", "定義", "補題", "結果", "先行結果", "解釈"]
 USED = {"定義", "補題", "結果", "解釈"}
 LOWEST = "未検証"

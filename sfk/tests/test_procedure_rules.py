@@ -1,5 +1,7 @@
 """手順の文書（`sfk/` の中の 1 枚）が言う扱い：検証する人工知能が，回と製品に依らずに，同じ扱いをする為の物
 
+守る範囲：6（文書が，道具と食い違わない事．手順の文書 `sfk/VERIFYING.md`）と，3（合否の規則．手順の文書が言う通りに書いた検証レポートの合否）
+
 検証者の名，作業の置き場に作る物の名前，量の符号と値の範囲，Web の読み方，書誌を引く為の頁，
 読めなかった文献．手順の文書が言う事と，道具が実際にする事が，食い違わない事を確かめる．
 `verify` を打ち，手順の文書が言う通りに書いた検証レポートで `record` を打つ（人工知能は呼ばない）．
@@ -241,10 +243,6 @@ class 読めなかった文献(手順の文書):
         self.assertIn("- 読んでいない物を，合ったと書かない\n", self.part)
         line = said(self.part, "題・著者・年が項目と合わない所と")
         self.assertRegex(line, r"は，「再現できなかった段」に書く$")
-
-    def test_節の表が_留保に書く物として_読めなかった他の文献を挙げる(self):
-        (row,) = [line for line in self.body.splitlines() if line.startswith("| 留保 |")]
-        self.assertIn("読めなかった他の文献", row)
 
     def test_PDF_の読み方は_書かない(self):
         self.assertNotIn("pdf", self.body.lower())

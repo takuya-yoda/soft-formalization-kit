@@ -1,5 +1,7 @@
 """`graph`：検査して，検査結果と依存図の頁を出力先に作る
 
+守る範囲：4（依存図と添付の頁の見た目と操作．依存図の頁に渡すデータと雛形）と，1（保つ接点．`graph.html`，出力の一覧，`graph` の終了コードと `--json` の欄）と，5（導入・更新・削除が，利用者の物を変えない事）と，6（文書が，道具と食い違わない事．同梱の KaTeX の説明）
+
 一時のリポジトリで `python3 sfk graph` を打って，終了コード，標準出力，書かれたファイル，
 頁に埋め込まれた JSON（図に渡すデータ）だけを見る．頁の見た目・配置・操作と，KaTeX の組版は，
 ここでは試さない（人が頁を開いて見る）
@@ -439,11 +441,13 @@ class 同梱の物(unittest.TestCase):
         # 書いた物の一覧は，出力先に在る物の全て（一覧のファイル自身を除く）
         self.assertEqual(repo.files("sfk/out"), sorted("sfk/out/" + path for path in written + [LIST]))
         self.assertEqual(json.loads(repo.read("sfk/out/" + LIST)), {"written": written})
-        # 写しは，道具の中の物と同じ中身
+        # 写しは，道具の中の物と同じ中身．道具の中では，`vendor/` は内部の直下，`page/` は依存図の部品の隣に在る
         hashes = repo.hashes()
         for path in written:
-            if path.startswith("vendor/") or path.startswith("page/"):
-                self.assertEqual(hashes["sfk/out/" + path], hashes["sfk/" + path], path)
+            if path.startswith("vendor/"):
+                self.assertEqual(hashes["sfk/out/" + path], hashes["sfk/internal/" + path], path)
+            if path.startswith("page/"):
+                self.assertEqual(hashes["sfk/out/" + path], hashes["sfk/internal/graph/" + path], path)
         # 頁が読む物は，全て出力先の中に在る（ネットワークは要らない）
         html = page(repo)
         loaded = re.findall(r'<script src="([^"]*)"', html) + re.findall(r'<link rel="stylesheet" href="([^"]*)"', html)
@@ -468,9 +472,9 @@ class 同梱の物(unittest.TestCase):
 
     def test_同梱の_KaTeX_に_版とライセンスの文が在る(self):
         repo = Repo(self)
-        self.assertIn('version:"0.16.11"', repo.read("sfk/vendor/katex/katex.min.js"))
-        self.assertIn("Permission is hereby granted, free of charge", repo.read("sfk/vendor/katex/LICENSE"))
-        self.assertIn("0.16.11", repo.read("sfk/vendor/katex/README.md"))
+        self.assertIn('version:"0.16.11"', repo.read("sfk/internal/vendor/katex/katex.min.js"))
+        self.assertIn("Permission is hereby granted, free of charge", repo.read("sfk/internal/vendor/katex/LICENSE"))
+        self.assertIn("0.16.11", repo.read("sfk/internal/vendor/katex/README.md"))
 
 
 class 出力先(unittest.TestCase):
@@ -513,7 +517,7 @@ class 出力先(unittest.TestCase):
         self.assertEqual(json.loads(repo.read("docs/" + LIST)), {"written": written})
         # 前回の物は，作り直されている
         self.assertNotEqual(after["docs/graph.html"], before["docs/graph.html"])
-        self.assertEqual(after["docs/vendor/katex/katex.min.js"], after["sfk/vendor/katex/katex.min.js"])
+        self.assertEqual(after["docs/vendor/katex/katex.min.js"], after["sfk/internal/vendor/katex/katex.min.js"])
         self.assertEqual(embedded(repo, "docs")["modules"][0]["id"], "甲")
 
     def test_書く先に_一覧に無いファイルが在ると_上書きせずに止まる(self):

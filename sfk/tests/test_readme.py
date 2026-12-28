@@ -1,5 +1,7 @@
 """窓口の README と LICENSE：道具の 1 つ上に在る `README.md` と `LICENSE`
 
+守る範囲：6（文書が，道具と食い違わない事．README と LICENSE），5（導入・更新・削除が，利用者の物を変えない事．README の命令を上から打つ通し），1（保つ接点．テストを打つ行，案内ファイル 2 つの経路，`refs.bib`）
+
 README に書いた命令が，書いた通りに通る事を確かめる．README の ```sh の塊を，節ごとに，
 書かれた順に，一時フォルダの中でそのまま打つ（下の `Walk`）．見るのは，終了コードと，
 書かれたファイルと，道具の `--json` だけである
@@ -37,6 +39,7 @@ LICENSE = HOME / "LICENSE"
 # README の節（見出し 2）．この順で在る
 SECTIONS = [
     "これは何か",
+    "行動から辿る",
     "要る物",
     "導入",
     "例題の依存図を見る",
@@ -380,11 +383,11 @@ class 書いてある事(unittest.TestCase):
         body = sections(self.text)["ライセンス"]
         self.assertIn("MIT", body)
         self.assertIn("`LICENSE`", body)
-        bundled = sorted(entry.name for entry in (HOME / "sfk" / "vendor").iterdir() if entry.is_dir())
+        bundled = sorted(entry.name for entry in (HOME / "sfk" / "internal" / "vendor").iterdir() if entry.is_dir())
         self.assertTrue(bundled)
         for name in bundled:
             with self.subTest(bundled=name):
-                self.assertIn("`sfk/vendor/{}/LICENSE`".format(name), body)
+                self.assertIn("`sfk/internal/vendor/{}/LICENSE`".format(name), body)
 
     def test_開発の文書と_個人の経路に触れない(self):
         for word in ("docs/", "CLAUDE.md", "GLOSSARY.md", "/Users/", "/home/"):

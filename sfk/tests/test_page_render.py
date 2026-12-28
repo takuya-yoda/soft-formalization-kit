@@ -1,4 +1,6 @@
-"""頁の描画：`.md` の文字列を HTML にする JavaScript の関数（`sfk/page/sfk_markdown.js`）
+"""頁の描画：`.md` の文字列を HTML にする JavaScript の関数（`sfk/internal/graph/page/sfk_markdown.js`）
+
+守る範囲：4（依存図と添付の頁の見た目と操作．頁の描画）と，6（文書が，道具と食い違わない事．同梱の markdown-it の説明）と，1（保つ接点．テストを打つ行が，Node の無い機器でも通る）
 
 この関数は，依存図の頁と添付の頁の中で動く．ここでは Node で起動して，渡した `.md` の
 文字列と，返った HTML だけを見る．Node が無い機器では，このファイルのテストは飛ばされる
@@ -8,7 +10,6 @@ KaTeX の組版と，頁の見た目は，ここでは試さない．確かめ�
 表示か文中かの別を保った要素」になる所までである
 """
 import html
-import json
 import os
 import re
 import shutil
@@ -18,6 +19,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from support import ask_node
+
 TESTS = Path(__file__).resolve().parent
 TOOL = TESTS.parent
 DRIVER = TESTS / "page_render_driver.js"
@@ -26,17 +29,8 @@ NEEDS_NODE = unittest.skipUnless(NODE, "Node が無いので，頁の描画の�
 
 
 def render_all(calls, load_as="node"):
-    """`calls`（`(本文, 指定)` の一覧）を 1 度の起動で描き，HTML の一覧を返す"""
-    done = subprocess.run(
-        [NODE, str(DRIVER)],
-        input=json.dumps({"as": load_as, "calls": calls}).encode("utf-8"),
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        timeout=120,
-    )
-    if done.returncode != 0:
-        raise AssertionError("頁の描画が止まった\n" + done.stderr.decode("utf-8"))
-    return json.loads(done.stdout.decode("utf-8"))
+    """`calls`（`(本文, 指定)` の一覧）を 1 度に描き，HTML の一覧を返す"""
+    return ask_node(NODE, DRIVER, {"as": load_as, "calls": calls})
 
 
 def render(text, **options):
@@ -451,7 +445,7 @@ class 頁の中からの呼び出し(unittest.TestCase):
 
 class 同梱の物(unittest.TestCase):
     def test_markdown_it_の_1_ファイルと_ライセンスの文が在る(self):
-        folder = TOOL / "vendor" / "markdown-it"
+        folder = TOOL / "internal" / "vendor" / "markdown-it"
         self.assertEqual(
             sorted(f.name for f in folder.iterdir()),
             ["LICENSE", "LICENSE-dependencies", "README.md", "markdown-it.umd.min.js"],

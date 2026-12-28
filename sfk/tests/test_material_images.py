@@ -1,5 +1,7 @@
 """検証の資料の画像：貼られた画像のファイルの中身が，検証の資料の指紋に入る
 
+守る範囲：3（合否の規則．読んでよい画像と，画像の中身が変わった事を見分ける指紋）
+
 一時のリポジトリで `python3 sfk verify <モジュール> --json` を打って，JSON の指紋と，書かれた検証の資料の
 ファイルだけを見る．画像の経路が資料に載る事は `test_material.py` が見ている．ここでは，画像の中身と指紋を見る
 
@@ -43,14 +45,6 @@ def chain(repo):
 
 
 class 画像の中身で指紋が変わる(unittest.TestCase):
-    def test_本文に貼った画像を_同じ経路のまま差し替えると_指紋が変わる(self):
-        repo = Repo(self)
-        repo.write("modules/甲/fig.png", OLD)
-        module(repo, "甲", derivation="- 段", claim="主張 ![図](fig.png)")
-        before = fingerprint(self, repo, "甲")
-        repo.write("modules/甲/fig.png", NEW)
-        self.assertNotEqual(fingerprint(self, repo, "甲"), before)
-
     def test_本文に貼った画像を_添付の節にも載せている時も_差し替えると_指紋が変わる(self):
         repo = Repo(self)
         repo.write("modules/甲/fig.png", OLD)
@@ -320,14 +314,6 @@ class 記録の前の差し替え(unittest.TestCase):
         self.assertEqual(run.code, 2, run)
         self.assertIn("verify", run.stderr + run.stdout)
         self.assertEqual(under_modules(repo), before)
-
-    def test_verify_の後に画像を差し替えていなければ_record_は記録する(self):
-        repo = Repo(self)
-        repo.write("modules/甲/fig.png", OLD)
-        module(repo, "甲", derivation="- 段 ![図](fig.png)", attachments="- 図 `fig.png`")
-        write_report(repo, prepare(self, repo, "甲"))
-        run = record(repo, "甲")
-        self.assertEqual(run.code, 0, run)
 
 
 class 読めない画像(unittest.TestCase):

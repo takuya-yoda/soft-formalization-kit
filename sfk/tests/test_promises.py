@@ -1,5 +1,7 @@
 """全てのサブコマンドに共通の約束：終了コード，人向けの出力，`--json` の共通の欄
 
+守る範囲：1（保つ接点．全てのサブコマンドの，終了コード 0・1・2 の意味，`--json` の共通の欄，引数の誤りの扱い）
+
 サブコマンドの結果が，出力と終了コードにどう出るかは，全てのサブコマンドで同じである．
 ここでは，本物のサブコマンドを打って，その約束を確かめる．見るのは CLI の外側だけ
 
@@ -10,7 +12,7 @@
 import unittest
 
 from sample import module
-from support import Repo, distribution
+from support import VERSION, Repo, distribution
 
 COMMON = ("command", "version", "ok")
 
@@ -56,7 +58,7 @@ class 動いた時(unittest.TestCase):
                 run = repo.run(name, "--json")
                 self.assertEqual((run.code, run.stderr), (0, ""), run)
                 self.assertEqual(
-                    {key: run.json[key] for key in COMMON}, {"command": name, "version": "1.1.1", "ok": True}, run
+                    {key: run.json[key] for key in COMMON}, {"command": name, "version": VERSION, "ok": True}, run
                 )
                 self.assertNotIn("reason", run.json, run)
                 # 共通の欄が先に並び，サブコマンドの欄が後ろに続く
@@ -83,7 +85,7 @@ class 動いた時(unittest.TestCase):
             with self.subTest(name=name):
                 self.assertEqual(run.code, code, run)
                 self.assertEqual(
-                    {key: run.json[key] for key in COMMON}, {"command": name, "version": "1.1.1", "ok": code == 0}, run
+                    {key: run.json[key] for key in COMMON}, {"command": name, "version": VERSION, "ok": code == 0}, run
                 )
                 self.assertEqual("reason" in run.json, code == 2, run)
 
@@ -99,7 +101,7 @@ class モジュールに誤りが在る時(unittest.TestCase):
                 run = repo.run(name, "--json")
                 self.assertEqual(run.code, 1, run)
                 self.assertEqual(
-                    {key: run.json[key] for key in COMMON}, {"command": name, "version": "1.1.1", "ok": False}, run
+                    {key: run.json[key] for key in COMMON}, {"command": name, "version": VERSION, "ok": False}, run
                 )
                 # 道具は動いたので，止まった理由は無い
                 self.assertNotIn("reason", run.json, run)
@@ -116,7 +118,7 @@ class 道具が動かなかった時(unittest.TestCase):
     def assert_stopped(self, run, plain, name):
         """`--json` を付けた `run` と，付けない `plain` が，どちらも終了コード 2 で止まった"""
         self.assertEqual(run.code, 2, run)
-        self.assertEqual({key: run.json[key] for key in COMMON}, {"command": name, "version": "1.1.1", "ok": False}, run)
+        self.assertEqual({key: run.json[key] for key in COMMON}, {"command": name, "version": VERSION, "ok": False}, run)
         self.assertTrue(run.json["reason"].strip(), run)
         # 人向けには，理由だけが標準エラーに出る．標準出力は空
         self.assertEqual((plain.code, plain.stdout), (2, ""), plain)
@@ -166,7 +168,7 @@ class 道具のファイルが壊れている時(unittest.TestCase):
     """道具の不具合を，終了コード 1（モジュールに誤りが在る）と取り違えさせない
 
     利用者は道具の中身を直せるので，直し損ねたファイルが在り得る．ここでは，サブコマンドのファイル
-    （`sfk/commands/<名前>.py`）を，Python として読めない物や，読む途中で誤りを起こす物に書き換えて確かめる．
+    （`sfk/internal/commands/<名前>.py`）を，Python として読めない物や，読む途中で誤りを起こす物に書き換えて確かめる．
     道具の中の名前は使わない
     """
 
@@ -179,14 +181,14 @@ class 道具のファイルが壊れている時(unittest.TestCase):
         for how, text in self.BROKEN.items():
             with self.subTest(how=how):
                 repo = with_error(self)  # モジュールにも誤りが在る（壊れていなければ，終了コード 1）
-                repo.write("sfk/commands/check.py", text)
+                repo.write("sfk/internal/commands/check.py", text)
                 run = repo.run("check")
                 self.assertEqual((run.code, run.stdout), (2, ""), run)
                 self.assertTrue(run.stderr.strip(), run)
                 run = repo.run("check", "--json")
                 self.assertEqual(run.code, 2, run)
                 self.assertEqual(
-                    {key: run.json[key] for key in COMMON}, {"command": "check", "version": "1.1.1", "ok": False}, run
+                    {key: run.json[key] for key in COMMON}, {"command": "check", "version": VERSION, "ok": False}, run
                 )
                 if how == "読む途中で誤りを起こす":
                     self.assertIn("壊れた部品", run.json["reason"], run)
@@ -195,10 +197,10 @@ class 道具のファイルが壊れている時(unittest.TestCase):
 
     def test_壊れたサブコマンドが在ると_入口の説明も_終了コード_2(self):
         repo = Repo(self)
-        repo.write("sfk/commands/graph.py", self.BROKEN["読めない"])
+        repo.write("sfk/internal/commands/graph.py", self.BROKEN["読めない"])
         run = repo.run("--help", "--json")
         self.assertEqual(run.code, 2, run)
-        self.assertEqual({key: run.json[key] for key in COMMON}, {"command": None, "version": "1.1.1", "ok": False}, run)
+        self.assertEqual({key: run.json[key] for key in COMMON}, {"command": None, "version": VERSION, "ok": False}, run)
         run = repo.run("--help")
         self.assertEqual((run.code, run.stdout), (2, ""), run)
 

@@ -1,8 +1,8 @@
 """入口：`python3 sfk <サブコマンド> [引数…]`
 
-引数からサブコマンドを選び，そのファイル（`commands/<名前>.py`）を呼んで，
+引数からサブコマンドを選び，そのファイル（`internal/commands/<名前>.py`）を呼んで，
 人向けか機械向け（`--json`）の出力と，終了コードを出す．
-サブコマンドを作る・直す時に，このファイルを直す必要は無い（口の形は `commands/__init__.py`）
+サブコマンドを作る・直す時に，このファイルを直す必要は無い（口の形は `internal/commands/__init__.py`）
 """
 import argparse
 import importlib
@@ -12,11 +12,11 @@ import os
 import sys
 import traceback
 
-# 道具の部品は，打ち方に依らず，このファイルの置き場（`sfk/`）から読む
-sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+# 道具の中身（内部）は，打ち方に依らず，このファイルの置き場（`sfk/`）の中の `internal/` から読む
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "internal"))
 
 import commands  # noqa: E402
-from common import EXIT_OK, EXIT_STOPPED, VERSION, Stop, as_json  # noqa: E402
+from core.common import EXIT_OK, EXIT_STOPPED, VERSION, Stop, as_json  # noqa: E402
 
 PROG = "python3 sfk"
 

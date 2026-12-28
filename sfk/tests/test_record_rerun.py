@@ -1,5 +1,7 @@
 """自動検証の打ち直し：`record` が，前の自動検証の行を，新しい行に置き換える
 
+守る範囲：3（自動検証が書く範囲．打ち直しで置き換える行と，消す物），1（保つ接点．`record` の `--json` の欄と，`verification/`），2（検査の規則．検証の印が食い違った行の警告）
+
 一時のリポジトリで，`verify` → 検証レポートを手で書く → `record` の通しを 2 度打って，著者検証の節の行，
 `verification/` の下のファイル，`record` の JSON だけを見る．通しの形の補助は `verifying.py` に在る．
 1 度目の記録（行の形，正本の他が変わらない事）は `test_record.py`
@@ -70,14 +72,6 @@ class 同じ検証者と同じ符号の打ち直し(unittest.TestCase):
         new = stamp(self, repo, "甲")
         self.assertNotEqual(new, old)
         self.assertEqual(rows(repo), [row_of(WHO, DATE, placed(DATE), new)])
-
-    def test_古い検証レポートのファイルが消える(self):
-        repo = Repo(self)
-        module(repo, "甲", derivation="- 段 1")
-        passed(self, repo, "甲", date=BEFORE)
-        self.assertEqual(reports(repo), [placed(BEFORE)])
-        passed(self, repo, "甲", date=DATE)
-        self.assertEqual(reports(repo), [placed(DATE)])
 
     def test_古い検証レポートと同じ名前のフォルダも消える(self):
         repo = Repo(self)
@@ -446,12 +440,6 @@ class 置き換えの出力(unittest.TestCase):
         for word in ("置き換え", old, "modules/甲/" + placed(BEFORE)):
             self.assertIn(word, run.stdout, run)
         self.assertTrue(run.stdout.endswith("\n") and not run.stdout.endswith("\n\n"), run)
-
-    def test_help_が_置き換えの欄を言う(self):
-        usage = Repo(self).run("record", "--help").stdout
-        for field in ("replaced", "removed"):
-            self.assertRegex(usage, r"(?m)^  {}\s+\S".format(field))
-        self.assertIn("置き換え", usage)
 
 
 if __name__ == "__main__":

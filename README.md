@@ -26,6 +26,42 @@
 
 検査と依存図は，モジュールの `.md` を読むだけで，書き換えない．道具がモジュールに書くのは，自動検証が合格した時だけで，書く所は，著者検証の節の検証の行と，モジュールのフォルダの下の `verification/` に限る．モジュールも検証レポートも普通の `.md` なので，道具が無くても読め，道具を消した後も残る
 
+## 行動から辿る
+
+したい事（行動）ごとに，見る物と，編集する物を並べる．「見る物」には，命令の出力を含む．「…」は，この README の節の名前である
+
+| 行動 | 見る物 | 編集する物 |
+|---|---|---|
+| 道具を導入する | 「導入」，`install` の出力 | なし |
+| 例題を置いて依存図を見る | 「例題の依存図を見る」，`sfk/out/graph.html` | なし |
+| 道具を更新する | 「更新」，`update` の出力 | なし（直していた道具のファイルは，残すか上書きするかを答える） |
+| 道具を削除する | 「削除」，`uninstall` の出力 | なし |
+| 道具を修理する | 未だ定まっていない（v1.1.3 で決める） | 未だ定まっていない（v1.1.3 で決める） |
+| モジュールの書き方を調べる | `sfk/FORMAT.md` | なし |
+| モジュールを書く・直す | `sfk/FORMAT.md`，`sfk/TEMPLATE.md` | モジュール |
+| 添付を足す，添付の頁を見る | `sfk/FORMAT.md`，依存図から開く添付の頁 | モジュールのフォルダの下 |
+| 検査を打つ，検査の誤りを直す | `check` の出力，`sfk/out/check.md` | モジュール |
+| 文献を足す | `sfk/FORMAT.md` | `refs.bib` |
+| 文献のファイルを移す | 「文献のファイルを移す」 | 文献の一覧の置き場，`sfk.toml` の `bib` |
+| 依存図を作る・開く・読む | `graph` の出力，`sfk/out/graph.html`，検証の行のリンクから開く検証レポート | なし |
+| 自分で確かめた検証を記録する | `sfk/FORMAT.md`，`stamp` の出力 | モジュールの検証の行 |
+| 印が食い違った検証の行を確かめ直す | `check` の警告，`stamp` の出力 | モジュールの検証の行 |
+| 自動検証を頼む，結果を受け取る | 「自動検証」，`record` の出力，モジュールのフォルダの下の検証レポート | なし（道具が，検証の行と `verification/` を書く） |
+| 属性と確度（段，方法，`[verify]`）を足す・直す・消す | `python3 sfk config` の表示，`python3 sfk config --help` | `sfk.toml` |
+| 他の設定（`modules` `out` `title` `[macros]` `[not_applicable]`）を変える | `python3 sfk config` の表示，`python3 sfk config --help` | `sfk.toml` |
+| 承認の問いに答える | 「承認の問い」 | なし |
+| 端末で自分で打つ | この README，`python3 sfk --help` | なし |
+| 他人のリポジトリで使う | 「他人のリポジトリで使う時」 | なし |
+| feedback を送る | 「feedback」 | なし |
+| 依存図と検証の作られ方を知る | `sfk/FLOW.md` | なし |
+| 道具を直す | `sfk/FLOW.md`，`sfk/internal/`，`sfk/tests/` | `sfk/internal/`（直した後に，同梱のテストを打つ） |
+
+- 普段編集する物は，モジュール，文献の一覧（`refs.bib`），設定（`sfk.toml`）の 3 つだけである
+- 道具の全ては，読めて，直せる．編集する物が 3 つである事は，他を編集できない事を意味しない．道具を直す時は，下の「道具を直す」
+- 設定で済む事の例：属性の色を変える時は，`sfk.toml` を直す
+- 道具を直す事の例：依存図の配置の計算を変える時は，設定では済まず，道具の中身（`sfk/internal/`）を直す（下の「道具を直す」）
+- 自分用の雛形が欲しい時は，`sfk/TEMPLATE.md` は直さず，写した先を，自分の物として持つ
+
 ## 要る物
 
 - `python3`（3.9 以上）．他に入れる物は無い
@@ -405,6 +441,25 @@ v1.1.0 から更新した時
 - モジュールは，書き直さなくてよい．書式は変わっていない．検査の結果と，今在る検証の行と検証レポートは，変わらない
 - 自動検証を頼み直すと，合否が，前と違う事が在る．量の符号と値の範囲（長さが正である事など）を，隠れた仮定に数えると定め，読めなかった文献の扱いを改めた為である（上の「自動検証」の「何を確かめるか」と「承認の問い」）．量の符号と値の範囲で不合格になった時は，記号の定義に添えて書く（`sfk/FORMAT.md` の「導出と主張」）
 
+v1.1.1 から更新した時
+
+- モジュールは，書き直さなくてよい．書式，検査の結果，確度，今在る検証の行と検証レポートは，変わらない
+- 命令と，文書の経路（`sfk/SKILL.md` `sfk/FORMAT.md` `sfk/TEMPLATE.md` `sfk/VERIFYING.md`）は，変わらない．道具の中身は，`sfk/internal/` の下に移った．古い経路と新しい経路の対応は，下の表の通りで，ファイルの名前は変わっていない．同じ対応は，更新した後の `sfk/FLOW.md` にも在る
+- 直していた道具のファイルを `--keep` で残した時は，残したファイルは，古い経路に残り，新しい版からは読まれない．直しを，新しい経路の，同じ名前のファイルに写す
+- 道具の入口 `sfk/__main__.py` を直していて，`--keep` で残すと，道具が動かなくなる．残さずに，`--overwrite` で新しい版の入口に替えて，直しを，その入口に写してから使う．残した後は，同じ版への `update` が，何も変えずに止まるので，配布元（`/tmp/sfk-src`）の `sfk/__main__.py` を，手で写して直す
+- `sfk/` に自分で足したファイル（道具が置いた物でないファイル）が，道具のファイルを読んでいる時も，動かなくなる．読む行を，新しい経路に合わせる
+
+| v1.1.1 での経路 | v1.1.2 での経路 |
+|---|---|
+| `sfk/` の直下の `common.py` `config.py` `modules.py` `output.py` `codes.py` `report.py` | `sfk/internal/core/` |
+| `sfk/` の直下の `checker.py` `depend.py` `bibliography.py` `confidence.py` `stamps.py` `linked.py` | `sfk/internal/check/` |
+| `sfk/` の直下の `depgraph.py` `attached.py` | `sfk/internal/graph/` |
+| `sfk/` の直下の `pairing.py` `material.py` `vreport.py` `recorder.py` | `sfk/internal/verify/` |
+| `sfk/` の直下の `installer.py` `manifest.py` | `sfk/internal/lifecycle/` |
+| `sfk/` の直下のフォルダ `commands/` | `sfk/internal/commands/` |
+| `sfk/` の直下のフォルダ `page/` | `sfk/internal/graph/page/` |
+| `sfk/` の直下のフォルダ `vendor/` | `sfk/internal/vendor/` |
+
 自分で直した道具のファイルが在る時
 
 - 2 行目は，何も変えずに，直したファイルの一覧を出して止まる
@@ -435,20 +490,22 @@ python3 sfk uninstall --apply
 
 道具の中身は，`sfk/` の中の，読んで直せるファイル（Python，HTML，JavaScript）である．サブコマンドの一覧は `python3 sfk --help` に，詳しい使い方は `python3 sfk <サブコマンド> --help` に在る
 
+依存図と検証の結果が作られる流れと，その段ごとの，担うファイルは，`sfk/FLOW.md` に在る
+
 直した後は，リポジトリの根で，同梱のテストを打つ
 
 ```sh
 python3 -m unittest discover -s sfk/tests
 ```
 
-- 数分掛かる．最後に `OK` と出れば，通っている
+- 1 分ほど掛かる．最後に `OK` と出れば，通っている
 - 頁の描画のテストは，Node が在る時だけ走る．道具を使うだけなら，Node は要らない
 - 直したファイルは，更新の時に道具が見つけて，残すか上書きするかを尋ねる（上の「更新」）
 
 自動検証を，自分の分野に合わせて直す時
 
 - 確かめ方（何を未定義語と隠れた仮定に数えるか，方法ごとの進め方）は，検証する人工知能が読む手順の文書 `sfk/VERIFYING.md` に在る
-- 合否の規則は，`sfk/vreport.py` の 1 か所に在る．手順の文書には，書かれていない
+- 合否の規則は，`sfk/internal/verify/vreport.py` の 1 か所に在る．手順の文書には，書かれていない
 
 ### 他人のリポジトリで使う時
 
@@ -479,6 +536,6 @@ MIT License（`LICENSE`）
 
 | 同梱の物 | 用途 | ライセンスの文 |
 |---|---|---|
-| KaTeX | 数式の組版 | `sfk/vendor/katex/LICENSE` |
-| markdown-it | 本文の描画 | `sfk/vendor/markdown-it/LICENSE`，`sfk/vendor/markdown-it/LICENSE-dependencies` |
-| tomli | 古い `python3` での設定の読み | `sfk/vendor/tomli/LICENSE` |
+| KaTeX | 数式の組版 | `sfk/internal/vendor/katex/LICENSE` |
+| markdown-it | 本文の描画 | `sfk/internal/vendor/markdown-it/LICENSE`，`sfk/internal/vendor/markdown-it/LICENSE-dependencies` |
+| tomli | 古い `python3` での設定の読み | `sfk/internal/vendor/tomli/LICENSE` |

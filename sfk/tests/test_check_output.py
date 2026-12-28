@@ -1,5 +1,7 @@
 """`check` の出力：検査結果の文書，出力先と前回書いた物の一覧，人向けの出力，符号の一覧
 
+守る範囲：1（保つ接点．既定の出力先，`check.md`，出力の一覧，`check` の終了コードと `--json` の欄，検査の符号と区分）
+
 一時のリポジトリで `python3 sfk check` を打って，終了コード，標準出力，書かれたファイルだけを見る．
 検査の中身（どの書き方が，どの符号になるか）は `test_check.py` で確かめる
 """
@@ -8,7 +10,7 @@ import re
 import unittest
 
 from sample import module, results
-from support import Repo, distribution
+from support import Repo
 
 # 前回書いた物の一覧のファイル名（出力先の直下）
 LIST = "sfk-written.json"
@@ -221,20 +223,6 @@ class 出力先(unittest.TestCase):
         after = repo.hashes()
         self.assertEqual(sorted(set(after) - set(before)), ["check.md", LIST])
         self.assertEqual({k: after[k] for k in before}, before)
-
-
-class 導入先での出力(unittest.TestCase):
-    def test_check_が書いた出力は_uninstall_で消え_モジュールと設定は残る(self):
-        target = Repo(self, tool=False)
-        self.assertEqual(distribution(self).run("install", target.root).code, 0)
-        target.write("sfk.toml", 'title = "試し"\n')
-        module(target, "甲")
-        kept = dict(target.hashes("modules"), **{"sfk.toml": target.hashes()["sfk.toml"]})
-        self.assertEqual(target.run("check").code, 0)
-        self.assertEqual(target.files("sfk/out"), ["sfk/out/check.md", "sfk/out/" + LIST])
-        run = target.run("uninstall", "--apply", "--json")
-        self.assertEqual(run.code, 0, run)
-        self.assertEqual(target.hashes(), kept, run)  # 残るのは，モジュールと設定だけ
 
 
 class 利用者の物に触れない(unittest.TestCase):

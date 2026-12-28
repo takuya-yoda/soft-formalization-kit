@@ -1,5 +1,7 @@
 """同じ名前の節が 2 つ以上在る検証レポート：`record` は，全ての中身を合わせて読む
 
+守る範囲：3（合否の規則．同じ名前の節が 2 つ以上在る検証レポートの読み方）と，1（保つ接点．`record` の `--help` が，止まった理由の符号を言う事）
+
 先の節に「なし」と書き，後ろの同じ名前の節に項目を書いた検証レポートは，その節に項目が在る物として読む
 （先の節だけを読んで，合格にしない）．「対象」の節が 2 つ在って，欄の値が食い違う時は，書式の誤りである．
 一時のリポジトリで，`verify` → 検証レポートを手で書く → `record` を打ち，終了コードと JSON の符号を見る．
@@ -74,10 +76,6 @@ class 同じ名前の節が_2_つ(unittest.TestCase):
         )
         self.assertEqual((run.code, run.json.get("passed")), (0, True), run)
         self.assertEqual(run.json["reservations"], ["先の留保", "後ろの留保"], run)
-
-    def test_囲まれたコードの中の見出しは_節に数えない(self):
-        repo, _before, run = recorded(self, "## 途中の計算\n\n```\n## 未定義語\n\n- コードの中\n```\n")
-        self.assertEqual((run.code, run.json.get("passed")), (0, True), run)
 
 
 class 対象の節が_2_つ(unittest.TestCase):

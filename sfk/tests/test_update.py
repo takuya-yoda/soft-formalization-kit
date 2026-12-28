@@ -1,5 +1,7 @@
 """更新：`update`
 
+守る範囲：5（更新が，利用者の物を変えない事）と，1（保つ接点．`update` の引数と `--json` の欄，案内ファイル 2 つの中身）
+
 新しい版の配布元の CLI で `update <導入先>` を打つ．配布元（古い版と新しい版）は，補助の
 `distribution` が一時フォルダに作った物を書き換えて作る
 """
@@ -72,7 +74,7 @@ class 更新(unittest.TestCase):
         # 変えた・消した経路の一覧
         self.assertEqual(run.json["target"], str(target.root), run)
         self.assertEqual((run.json["from"], run.json["to"]), ("0.9.0", "99.0.0"), run)
-        self.assertEqual(run.json["replaced"], ["sfk/common.py", MANIFEST, "sfk/変わる物.txt"], run)
+        self.assertEqual(run.json["replaced"], ["sfk/internal/core/common.py", MANIFEST, "sfk/変わる物.txt"], run)
         self.assertEqual(run.json["added"], ["sfk/新しい版/足される物.txt"], run)
         self.assertEqual(run.json["removed"], ["sfk/古い版/無くなる物.txt"], run)
         self.assertEqual(run.json["kept"], [], run)
@@ -82,7 +84,7 @@ class 更新(unittest.TestCase):
         source = newer(self, {"sfk/足される物.txt": "新しい\n"})
         run = source.run("update", target.root)
         self.assertEqual((run.code, run.stderr), (0, ""), run)
-        for word in (str(target.root), "0.9.0", "99.0.0", "sfk/common.py", "sfk/足される物.txt", "sfk/無くなる物.txt"):
+        for word in (str(target.root), "0.9.0", "99.0.0", "sfk/internal/core/common.py", "sfk/足される物.txt", "sfk/無くなる物.txt"):
             self.assertIn(word, run.stdout, run)
 
     def test_案内ファイルは_中身が同じなら触れない(self):
@@ -276,21 +278,13 @@ class 直されたファイル(unittest.TestCase):
         self.assertIs(run.json["ok"], False, run)
         self.assertEqual(self.target.hashes(), before, run)
 
-    def test_何も変えずに終了コード_2_で止まり_一覧を出す(self):
+    def test_指定の無い直されたファイルが残っていれば_止まる(self):
         before = self.target.hashes()
+        # 指定が 1 つも無い時．人向けの出力と，新しい版で無くなるファイルを直していた時は，`test_migration.py` が見る
         run = self.update()
         self.assert_stopped(run, before)
         self.assertEqual(run.json["modified"], ["sfk/乙.txt", "sfk/甲.txt"], run)
         self.assertEqual(run.json["undecided"], ["sfk/乙.txt", "sfk/甲.txt"], run)
-        # 人向けには，一覧と，打ち直す時の引数を，標準エラーに出す
-        run = self.source.run("update", self.target.root)
-        self.assertEqual((run.code, run.stdout), (2, ""), run)
-        for word in ("sfk/甲.txt", "sfk/乙.txt", "--keep", "--overwrite"):
-            self.assertIn(word, run.stderr, run)
-        self.assertEqual(self.target.hashes(), before, run)
-
-    def test_指定の無い直されたファイルが残っていれば_止まる(self):
-        before = self.target.hashes()
         run = self.update("--keep", "sfk/甲.txt")
         self.assert_stopped(run, before)
         self.assertEqual(run.json["modified"], ["sfk/乙.txt", "sfk/甲.txt"], run)
@@ -343,7 +337,7 @@ class 直されたファイル(unittest.TestCase):
         cases = [
             (["--keep", "sfk/甲.txt", "--overwrite", "sfk/甲.txt", "--keep", "sfk/乙.txt"], "sfk/甲.txt"),
             (["--keep-all", "--overwrite-all"], "--keep-all"),
-            (["--keep-all", "--overwrite", "sfk/common.py"], "sfk/common.py"),
+            (["--keep-all", "--overwrite", "sfk/internal/core/common.py"], "sfk/internal/core/common.py"),
             (["--keep-all", "--keep", "sfk/無い物.txt"], "sfk/無い物.txt"),
         ]
         for args, word in cases:
@@ -372,26 +366,6 @@ class 直されたファイル(unittest.TestCase):
         self.assertEqual(run.code, 0, run)
         self.assertEqual(self.target.hashes(), later.hashes())
         self.assertIn("sfk/甲.txt", run.json["added"], run)
-
-    def test_新しい版で無くなるファイルを直していた時も_指定が要る(self):
-        source = newer(self, {"sfk/乙.txt": "新しい\n"})  # 甲は，新しい版に無い
-        before = self.target.hashes()
-        run = source.run("update", self.target.root, "--json", "--overwrite", "sfk/乙.txt")
-        self.assert_stopped(run, before)
-        self.assertEqual(run.json["undecided"], ["sfk/甲.txt"], run)
-        # 残すと，そのまま在る（目録からは外れる）
-        run = source.run("update", self.target.root, "--json", "--overwrite", "sfk/乙.txt", "--keep", "sfk/甲.txt")
-        self.assertEqual(run.code, 0, run)
-        self.assertEqual(run.json["kept"], ["sfk/甲.txt"], run)
-        self.assertEqual(self.target.read("sfk/甲.txt"), "利用者が直した\n")
-        self.assertNotIn("sfk/甲.txt", manifest_of(self.target)["files"])
-
-    def test_新しい版で無くなるファイルを直していた時に_上書きすると消える(self):
-        source = newer(self, {"sfk/乙.txt": "新しい\n"})
-        run = source.run("update", self.target.root, "--json", "--overwrite-all")
-        self.assertEqual(run.code, 0, run)
-        self.assertIn("sfk/甲.txt", run.json["removed"], run)
-        self.assertEqual(self.target.hashes(), source.hashes())
 
     def test_既に新しい版と同じ中身のファイルは_直されたファイルに数えない(self):
         self.target.write("sfk/甲.txt", "新しい\n")

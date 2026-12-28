@@ -1,5 +1,7 @@
 """出力の一覧の守り：一覧（`sfk-written.json`）が，道具の物や，設定の `bib` のファイルを指す時
 
+守る範囲：5（削除が，利用者の物を変えない事．出力の一覧が，道具の物や `.bib` を指す時に，何も消さず，何も書かない事）と，1（保つ接点．出力の一覧 `sfk-written.json` と，出力先）
+
 `check` `graph` `uninstall` は，出力先の一覧を通して，前に書いた物を消し，書き直す．一覧が（手で直されて，
 または壊れて）道具の物や `.bib` を指す時は，何も消さず，何も書かずに，終了コード 2 で止まる．
 一覧は，出力の部品の代わりに，テストが書く．見るのは，終了コードと，前後のファイルのハッシュだけである
@@ -46,7 +48,7 @@ class 止まる(unittest.TestCase):
 
     def test_一覧が_目録に載った物か_目録か_案内ファイルを指す時(self):
         # 出力先をリポジトリの根にすると，道具の物も，出力先の中に在る
-        for path in ("sfk/common.py", "sfk/vendor/katex/katex.min.js", MANIFEST, GUIDES[0], GUIDES[1]):
+        for path in ("sfk/internal/core/common.py", "sfk/internal/vendor/katex/katex.min.js", MANIFEST, GUIDES[0], GUIDES[1]):
             with self.subTest(path=path):
                 target = installed(self)
                 target.write("sfk.toml", 'out = "."\n')
@@ -77,7 +79,7 @@ class 止まる(unittest.TestCase):
         # 目録が無いと，どれが道具の物かを決められないので，道具のフォルダの中の物の全てを守る
         # （出力先が道具のフォルダの中に在る時の，その出力先の中だけを除く）．
         # uninstall は，目録が無ければ，それだけで止まる
-        for path in ("sfk/common.py", "sfk/利用者が足した物.txt", "sfk/tests/support.py"):
+        for path in ("sfk/internal/core/common.py", "sfk/利用者が足した物.txt", "sfk/tests/support.py"):
             with self.subTest(path=path):
                 repo = Repo(self)
                 repo.write("sfk.toml", 'out = "."\n')
@@ -87,12 +89,12 @@ class 止まる(unittest.TestCase):
                 self.stopped(repo, path, commands=COMMANDS[:2])
 
     def test_書く先が道具の物に当たる時も_書かずに止まる(self):
-        # 出力先を道具のフォルダにすると，依存図が写す同梱の物が，道具の物と同じ経路になる．
+        # 出力先を，道具の中身のフォルダ（`sfk/internal`）にすると，依存図が写す同梱の物が，道具の物と同じ経路になる．
         # 一覧に載っていても（前に書いた事になっていても），消して書き直さない
         target = installed(self)
-        target.write("sfk.toml", 'out = "sfk"\n')
+        target.write("sfk.toml", 'out = "sfk/internal"\n')
         module(target, "甲")
-        listed(target, "sfk", ["vendor/katex/katex.min.js"])
+        listed(target, "sfk/internal", ["vendor/katex/katex.min.js"])
         self.stopped(target, "vendor/katex/katex.min.js")
 
     @unittest.skipUnless(hasattr(os, "symlink"), "シンボリックリンクを作れない")
@@ -104,8 +106,8 @@ class 止まる(unittest.TestCase):
             os.symlink(str(target.path("sfk")), str(target.path("sfk/out/近道")))
         except (OSError, NotImplementedError):
             self.skipTest("シンボリックリンクを作れない")
-        listed(target, "sfk/out", ["check.md", "近道/common.py"])
-        self.stopped(target, "近道/common.py")
+        listed(target, "sfk/out", ["check.md", "近道/internal/core/common.py"])
+        self.stopped(target, "近道/internal/core/common.py")
 
 
 class 普通の使い方は止まらない(unittest.TestCase):

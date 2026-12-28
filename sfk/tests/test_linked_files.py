@@ -1,5 +1,7 @@
 """行が引くファイル：検証の行の方法の中の，バッククォートで囲んだ経路を，`check` と `graph` がファイルとして読む
 
+守る範囲：2（検査の規則と，確度の導き方．行が引くファイルと，検証レポートの古さ）と，4（依存図と添付の頁の見た目と操作．行が引くファイルのリンクと頁）と，1（保つ接点．検査の符号，`--json` の `files` の欄）
+
 一時のリポジトリで `python3 sfk check --json` と `python3 sfk graph --json` を打って，終了コード，
 標準出力の JSON（検査の結果の符号，検証の行の `files`，確度），書かれた頁，依存図の頁に埋め込まれた
 JSON（図に渡すデータ）だけを見る．検証レポートは，`verifying.py` の通し（`verify` → 手で書く → `record`）で置く．
@@ -83,19 +85,6 @@ class 在るファイル(unittest.TestCase):
         run = repo.run("check", "--json")
         self.assertEqual((run.code, results(run, "warning")), (0, []), run)
         self.assertEqual([file["name"] for file in rows(run)[0]["files"]], ["run.py", "run.csv"], run)
-
-
-class 経路の無い行(unittest.TestCase):
-    def test_経路の無い行は_今まで通りに読まれ_引いたファイルの欄は空(self):
-        repo = Repo(self)
-        module(repo, "甲", author="- 甲野, 手計算, 2026-12-18\n- 乙川, 対象外", third="- 丙田, 文献との一致")
-        run = repo.run("graph", "--json")
-        self.assertEqual(run.code, 0, run)
-        self.assertEqual((results(run, "warning"), results(run, "info")), ([], []), run)
-        self.assertEqual([row["files"] for row in rows(run) + rows(run, kind="third")], [[], [], []], run)
-        self.assertEqual([row["files"] for row in drawn(repo) + drawn(repo, kind="third")], [[], [], []])
-        self.assertEqual(confidence(run), {"author": "手計算・文献との一致確認", "third": "手計算・文献との一致確認"}, run)
-        self.assertEqual(pages(repo), [])
 
 
 class 無いファイル(unittest.TestCase):

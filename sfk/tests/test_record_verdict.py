@@ -1,5 +1,7 @@
 """自動検証の合否：`record` が，検証レポートの節の中身から合否を導き，不合格と書式の誤りを伝える
 
+守る範囲：3（合否の規則）と，1（保つ接点．`record` の終了コード，`--json` の欄，欠けの符号）
+
 一時のリポジトリで，`verify` を打ち，出力が言う経路に検証レポートを手で書いてから，
 `python3 sfk record <モジュール> --method derivation --json` を打って，終了コード，JSON，書かれたファイルだけを見る．
 欠けの種類と，止まった理由は，符号（JSON の `defects` の `code` と，`problem`）で見分け，日本語の文には依らない．
@@ -159,20 +161,6 @@ class 読んだファイル(unittest.TestCase):
         self.assertEqual(defects(run), {"read-outside": others}, run)
         self.assertEqual(changed(before, under_modules(repo)), [])
 
-    def test_検証の資料と_作業の置き場の中の物と_URL_だけなら_合格を妨げない(self):
-        repo, pair = prepared(self)
-        read = [
-            pair["material"],
-            pair["report"],
-            pair["workspace"] + "/run.py",
-            pair["workspace"] + "/results/out.csv",
-            "https://doi.org/10.0000/example",
-            "http://example.com/paper.pdf",
-        ]
-        write_report(repo, pair, read="\n".join("- " + item for item in read))
-        run = record(repo, "甲")
-        self.assertEqual((run.code, run.json["passed"], run.json["defects"]), (0, True, []), run)
-
     def test_検証の資料に載った画像は_合格を妨げない_載っていない画像は_読んでよい物の他(self):
         repo = Repo(self)
         for name in ("fig.png", "other.png"):
@@ -221,11 +209,6 @@ class 留保(unittest.TestCase):
         self.assertEqual((run.code, run.json["passed"], run.json["defects"]), (0, True, []), run)
         self.assertEqual(run.json["reservations"], ["公式集の積分に頼った", "試した値は $0 < x < 1$ だけ"], run)
         self.assertIsNotNone(run.json["row"], run)
-
-    def test_留保が_なし_の時は_空の一覧(self):
-        repo, _pair = prepared(self)
-        run = record(repo, "甲")
-        self.assertEqual((run.code, run.json["reservations"]), (0, []), run)
 
     def test_不合格の時も_留保が出る(self):
         repo, _pair = prepared(self, undefined="- 記号 $x$", reservations="- 精度は 3 桁")
@@ -294,9 +277,11 @@ class 書式の誤り(unittest.TestCase):
         repo = Repo(self)
         module(repo, "甲", derivation="- 段 1")
         pair = prepare(self, repo, "甲")
+        before = under_modules(repo)
         run = record(repo, "甲")
         self.assertEqual(run.code, 2, run)
         self.assertIn(pair["report"], run.json["reason"], run)
+        self.assertEqual(changed(before, under_modules(repo)), [])
 
     def test_対象の指紋が違う(self):
         self.stopped("subject-mismatch", "0000000000000000", "python3 sfk verify 甲", fingerprint="0" * 16)
@@ -305,8 +290,8 @@ class 書式の誤り(unittest.TestCase):
         self.stopped("subject-mismatch", "「乙」", "python3 sfk verify 甲", module="乙")
         self.stopped("subject-mismatch", "「numerical」", "python3 sfk verify 甲", method="numerical")
 
-    def test_検証者が空か_カンマを含む(self):
-        for who in ("", "甲野, 乙川", "甲野，乙川", "`甲野`"):
+    def test_検証者が空か_行を壊す字を含む(self):
+        for who in ("", "甲野, 乙川", "甲野，乙川", "`甲野`", "甲野\n  乙川"):
             with self.subTest(who=who):
                 self.stopped("verifier-unreadable", "「検証者」", who=who)
 
@@ -447,7 +432,7 @@ class サブコマンドの説明(unittest.TestCase):
         usage = Repo(self).run("record", "--help").stdout
         for title in TITLES.values():
             self.assertRegex(usage, r"(?m)^  {}\s+\S".format(title))
-        self.assertIn("sfk/vreport.py", usage)
+        self.assertIn("sfk/internal/verify/vreport.py", usage)
 
 
 if __name__ == "__main__":

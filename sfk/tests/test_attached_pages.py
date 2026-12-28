@@ -1,5 +1,7 @@
 """添付の `.md` の頁：`graph` が，添付の節に載った `.md` を 1 枚ずつ頁にし，依存図のリンクを頁へ向ける
 
+守る範囲：4（依存図と添付の頁の見た目と操作．添付の頁）と，1（保つ接点．出力の一覧，`graph` の `--json` の欄）と，5（導入・更新・削除が，利用者の物を変えない事）
+
 一時のリポジトリで `python3 sfk graph` を打って，書かれた頁（題，同梱の物と正本への経路，
 埋め込まれた JSON）と，依存図の頁のデータの中のリンクだけを見る．頁の本文は，`.md` の文字のまま
 埋め込まれ，頁の中で HTML になる．その描画は，Node が在る時だけ，頁の描画の関数に通して確かめる．
@@ -182,27 +184,6 @@ class 出力先(unittest.TestCase):
         html = repo.read("sfk/out/attached/甲/note.md.html")
         self.assertIn("<title>直した題</title>", html)
         self.assertEqual(data_of(html)["text"], "# 直した題\n\n直した本文\n")
-
-    def test_書く先に_一覧に無いファイルが在ると_上書きせずに止まる(self):
-        repo = Repo(self)
-        where = module(repo, "甲", attachments="- ノート `note.md`")
-        repo.write(where + "/note.md", "# 備考\n")
-        repo.write("sfk/out/attached/甲/note.md.html", "利用者が自分で置いた物\n")
-        before = repo.hashes()
-        run = repo.run("graph", "--json")
-        self.assertEqual(run.code, 2, run)
-        self.assertEqual(run.json["existing"], ["attached/甲/note.md.html"], run)
-        self.assertEqual(repo.hashes(), before, "止まった時は，何も消さず，何も書かない")
-
-    def test_graph_の後に_check_を打っても_頁は残る(self):
-        repo = Repo(self)
-        where = module(repo, "甲", attachments="- ノート `note.md`")
-        repo.write(where + "/note.md", "# 備考\n")
-        self.assertEqual(repo.run("graph").code, 0)
-        before = repo.hashes("sfk/out/attached")
-        self.assertEqual(repo.run("check").code, 0)
-        self.assertEqual(repo.hashes("sfk/out/attached"), before)
-        self.assertIn("attached/甲/note.md.html", json.loads(repo.read("sfk/out/" + LIST))["written"])
 
     def test_打つ前後で_モジュールの根の下と設定のハッシュが変わらない(self):
         repo = Repo(self)

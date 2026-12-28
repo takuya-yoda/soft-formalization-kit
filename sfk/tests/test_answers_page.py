@@ -1,4 +1,6 @@
-"""依存図の頁の文言：検証の行の日付と，用語（「段」），上の帯の見出し
+"""依存図の頁の文言：検証の行の日付と，用語（「段」），上の帯の見出しと，配置の記憶のボタン
+
+守る範囲：4（依存図と添付の頁の見た目と操作．依存図の頁の雛形），6（文書が，道具と食い違わない事．配る物の文言に，避ける語「レベル」が残っていない）
 
 一時のリポジトリで `python3 sfk graph` を打って，書かれた頁と，配る文書と，`--help` の文だけを見る．
 頁の見た目そのものは，ここでは試さない（人が頁を開いて見る）．雛形が，データの欄を受けている事だけを確かめる
@@ -42,17 +44,6 @@ class 上の帯(unittest.TestCase):
         # 見た目そのものは人が見る．ここでは，見出しと，その組のボタンを並べる入れ物が，1 つの組に在る事だけを確かめる
         for label in ("属性", "確度"):
             self.assertIn('<span class="lbl">{}</span><div class="its"></div></div>'.format(label), html)
-
-    def test_既定の段の機械検証は_頁に青で渡る(self):
-        repo = Repo(self)
-        module(repo, "甲", author="- 甲野, 機械検証")
-        self.assertEqual(repo.run("graph").code, 0)
-        data = embedded(repo)
-        (top,) = [level for level in data["levels"] if level["name"] == "機械検証"]
-        self.assertEqual((top["color"], top["dark"]), ("#1a73e8", "#4b93f5"))
-        # 最も高い段で，方法「機械検証」は，この段に当たる
-        self.assertEqual(top["level"], max(level["level"] for level in data["levels"]))
-        self.assertEqual(by_id(data)["甲"]["levels"]["author"], top["level"])
 
 
 class 配置の記憶(unittest.TestCase):

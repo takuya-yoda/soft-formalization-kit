@@ -1,4 +1,6 @@
-"""配置の記憶：覚えていた配置を，今の図のモジュールに当てはめる JavaScript の関数（`sfk/page/sfk_layout.js`）
+"""配置の記憶：覚えていた配置を，今の図のモジュールに当てはめる JavaScript の関数（`sfk/internal/graph/page/sfk_layout.js`）
+
+守る範囲：4（依存図と添付の頁の見た目と操作．配置の記憶）
 
 この関数は，依存図の頁の中で動く．ここでは Node で起動して，渡した指定と，返った配置だけを見る．
 Node が無い機器では，このファイルのテストは飛ばされる（道具を使うのに Node は要らない）
@@ -6,11 +8,11 @@ Node が無い機器では，このファイルのテストは飛ばされる（
 ブラウザへの保存と，ボタンの切り替えは，ここでは試さない（人が頁を開いて見る）．確かめるのは，
 モジュールが増えたり減ったりした時に，覚えていた配置から，出す配置が決まりの通りに作られる所である
 """
-import json
 import shutil
-import subprocess
 import unittest
 from pathlib import Path
+
+from support import ask_node
 
 TESTS = Path(__file__).resolve().parent
 DRIVER = TESTS / "page_layout_driver.js"
@@ -25,16 +27,7 @@ def merge(load_as="node", **spec):
     spec.setdefault("width", WIDTH)
     spec.setdefault("heights", {name: HEIGHT for name in spec["ids"]})
     spec.setdefault("edges", [])
-    done = subprocess.run(
-        [NODE, str(DRIVER)],
-        input=json.dumps({"as": load_as, "calls": [spec]}).encode("utf-8"),
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        timeout=120,
-    )
-    if done.returncode != 0:
-        raise AssertionError("配置を作る関数が止まった\n" + done.stderr.decode("utf-8"))
-    return json.loads(done.stdout.decode("utf-8"))[0]
+    return ask_node(NODE, DRIVER, {"as": load_as, "calls": [spec]})[0]
 
 
 def at(x, y):

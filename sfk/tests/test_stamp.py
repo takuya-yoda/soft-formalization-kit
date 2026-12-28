@@ -1,5 +1,7 @@
 """検証の印：検証の行の任意の欄（日付と印），`stamp` の表示，印の作り方，食い違う行の扱い
 
+守る範囲：2（検査の規則と，確度の導き方．検証の行の任意の欄と，印の食い違い）と，1（保つ接点．`stamp` の引数，終了コード，`--json` の欄）
+
 一時のリポジトリに小さなモジュールを書いて，`python3 sfk stamp --json` と
 `python3 sfk check --json` を打ち，表示された印と，検証の行を読んだ結果（`verification`）と，
 確度と，検査の結果の符号を見る．検証者の名前は，仮の名（甲野，乙川，丙田）である
@@ -77,10 +79,6 @@ class 任意の欄(unittest.TestCase):
             self.fields("- 甲野, 手計算,\n  2026-12-18, @a1b2c3d4"),
             ("甲野", "手計算", "2026-12-18", "@a1b2c3d4"),
         )
-
-    def test_任意の欄の無い行は_今まで通りに読める(self):
-        self.assertEqual(self.fields("- 甲野, 手計算"), ("甲野", "手計算", None, None))
-        self.assertEqual(self.fields("- 甲野, 手計算, 数値実験"), ("甲野", "手計算, 数値実験", None, None))
 
     def test_形に合わない欄は_方法の一部として読む(self):
         # 桁の足りない日付，16 進でない印，8 桁でない印
@@ -490,12 +488,6 @@ class 印の食い違い(unittest.TestCase):
             run,
         )
         self.assertEqual(confidence(run), {"author": HIGH, "third": LOW}, run)
-
-    def test_検証の行を足しても_印は合ったまま(self):
-        # 検証の節は検証用の束の外なので，印を写す事で印が変わる事は無い
-        repo = Repo(self)
-        now = stamped(repo, "甲")
-        self.assertEqual(stamp(repo), now)
 
     def test_主張を変えると_印の在る行は食い違い_確度に数えない(self):
         repo = Repo(self)

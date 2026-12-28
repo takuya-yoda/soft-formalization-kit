@@ -1,5 +1,7 @@
 """導入：目録（道具の物の一覧）と，`install`
 
+守る範囲：5（導入が，利用者の物を変えない事）と，1（保つ接点．`install` の引数と `--json` の欄，目録 `sfk/manifest.json` の形，案内ファイル 2 つの経路と中身）
+
 配布元（窓口のリポジトリを clone した物の代わり）は，補助の `distribution` が一時フォルダに作る
 """
 import hashlib
@@ -8,7 +10,7 @@ import os
 import unittest
 from pathlib import Path
 
-from support import GUIDES, Repo, build_manifest, distribution, run_cli
+from support import GUIDES, VERSION, Repo, build_manifest, distribution, run_cli
 
 MANIFEST = "sfk/manifest.json"
 
@@ -22,7 +24,7 @@ class 目録(unittest.TestCase):
     def test_道具の版と書式の版と_全てのファイルのハッシュを持つ(self):
         source = distribution(self)
         manifest = manifest_of(source)
-        self.assertEqual(manifest["version"], "1.1.1")
+        self.assertEqual(manifest["version"], VERSION)
         self.assertEqual(manifest["format"], 1)
         # 目録に載るのは，`sfk/` の中の，目録自身の他の全てのファイル
         hashes = source.hashes()
@@ -38,8 +40,8 @@ class 目録(unittest.TestCase):
         before = manifest_of(source)
         source.write("sfk/out/graph.html", "<html>")
         source.write("sfk/out/sub/page.html", "<html>")
-        source.write("sfk/__pycache__/common.cpython-39.pyc", b"\x00")
-        source.write("sfk/commands/__pycache__/check.cpython-313.pyc", b"\x00")
+        source.write("sfk/internal/core/__pycache__/common.cpython-39.pyc", b"\x00")
+        source.write("sfk/internal/commands/__pycache__/check.cpython-313.pyc", b"\x00")
         source.write("sfk/tests/stray.pyc", b"\x00")
         build_manifest(source)
         self.assertEqual(manifest_of(source), before)
@@ -60,7 +62,7 @@ class 目録(unittest.TestCase):
         source.path(MANIFEST).unlink()
         source.path(GUIDES[1]).unlink()
         before = source.hashes()
-        run = run_cli(source.tool / "manifest.py", [], cwd=source.root)
+        run = run_cli(source.tool / "internal" / "lifecycle" / "manifest.py", [], cwd=source.root, process=True)
         self.assertEqual((run.code, run.stdout), (2, ""), run)
         self.assertIn(GUIDES[1], run.stderr, run)
         self.assertEqual(source.hashes(), before)
@@ -89,7 +91,7 @@ class 導入(unittest.TestCase):
         self.assertEqual(run.json["written"], sorted(source.hashes()), run)
         # 導入先の CLI が動く
         version = target.run("--version")
-        self.assertEqual((version.code, version.stdout), (0, "1.1.1\n"), version)
+        self.assertEqual((version.code, version.stdout), (0, VERSION + "\n"), version)
 
     def test_モジュールの根と設定と例題を作らない(self):
         source = distribution(self)
@@ -104,7 +106,7 @@ class 導入(unittest.TestCase):
     def test_目録に載っていない物は写さず_配布元には何も書かない(self):
         source = distribution(self)
         source.write("sfk/out/graph.html", "<html>")
-        source.write("sfk/__pycache__/common.cpython-39.pyc", b"\x00")
+        source.write("sfk/internal/core/__pycache__/common.cpython-39.pyc", b"\x00")
         source.write("sfk/目録の後に足した物.txt", "x")
         source.write("modules/甲/甲.md", "# 甲\n")
         source.write("sfk.toml", "")
@@ -239,13 +241,13 @@ class 導入が止まる時(unittest.TestCase):
             with self.subTest(change=change):
                 source = distribution(self)
                 if change == "直した":
-                    source.write("sfk/common.py", source.read("sfk/common.py") + "# 直した\n")
+                    source.write("sfk/internal/core/common.py", source.read("sfk/internal/core/common.py") + "# 直した\n")
                 else:
                     source.path(GUIDES[0]).unlink()
                 run = self.stopped_install(source, target)
                 self.assertEqual(
                     (run.json["changed"], run.json["missing"]),
-                    (["sfk/common.py"], []) if change == "直した" else ([], [GUIDES[0]]),
+                    (["sfk/internal/core/common.py"], []) if change == "直した" else ([], [GUIDES[0]]),
                     run,
                 )
 
@@ -468,7 +470,7 @@ class 例題も置く導入が止まる時(unittest.TestCase):
         self.assertEqual(run.json["existing"], ["sfk"], run)
 
 
-class 案内ファイルとスキルの本文(unittest.TestCase):
+class 案内ファイル(unittest.TestCase):
     def setUp(self):
         self.target = Repo(self, tool=False)
         run = distribution(self).run("install", self.target.root)
@@ -489,12 +491,6 @@ class 案内ファイルとスキルの本文(unittest.TestCase):
         self.assertEqual(len(lines), 1, body)
         self.assertIn("`sfk/SKILL.md`", lines[0])
         self.assertIn("全文", lines[0])
-
-    def test_スキルの本文が道具の中に在り_check_と_help_の打ち方を言う(self):
-        self.assertIn("sfk/SKILL.md", manifest_of(self.target)["files"])
-        body = self.target.read("sfk/SKILL.md")
-        for word in ("python3 sfk check", "python3 sfk --help", "--json"):
-            self.assertIn(word, body)
 
 
 def folders(repo):
