@@ -781,7 +781,7 @@ function showDetail(keep) {
   }).join("") : `<span class="none">なし</span>`;
   const refs = b.refs.length ? `<ul class="refs">` + b.refs.map(r => {
     const links = r.links.map(l => `<a href="${esc(l.href)}" target="_blank" rel="noopener">${esc(l.name)}</a>`).join("");
-    return `<li><div class="cite">${r.missing ? `<span class="none">文献の一覧（.bib）に無い</span>` : r.html}</div><div class="links"><code>${esc(r.cite)}</code>${links}</div></li>`;
+    return `<li><div class="cite">${r.missing ? `<span class="none">文献の一覧（.bib）にも，文献の PDF にも無い</span>` : r.html}</div><div class="links"><code>${esc(r.cite)}</code>${links}</div></li>`;
   }).join("") + `</ul>` : `<span class="none">なし</span>`;
   detail.innerHTML = `
     <div style="--c:${c}">

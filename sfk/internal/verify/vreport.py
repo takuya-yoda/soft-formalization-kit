@@ -17,7 +17,7 @@
     verdict.reservations   留保の項目の一覧．合否には関わらない
 
 `made` は，道具が今作った検証の資料（`material.py` の `Material`）である．`readable` は，読んでよい物を
-見分ける為の材料（下の `Readable`．検証の資料・手順の文書・画像・作業の置き場の経路）で，呼ぶ側が，
+見分ける為の材料（下の `Readable`．検証の資料・手順の文書・画像・文献の PDF・作業の置き場の経路）で，呼ぶ側が，
 リポジトリの根からの相対の経路で渡す．呼ぶ側は，経路を渡すだけである．何を読んでよい物とするかは，
 ここ（下の `SOURCES`）が決める
 雛形を作業の置き場に書くのは `verify`，合格した検証レポートをモジュールのフォルダに置くのは記録の部品
@@ -90,8 +90,10 @@ JSON に出るので，版を跨いで変えない．検証の行に書く方法
   項目の全体（全体を囲んだバッククォートと `<…>` は外す）が，読んでよい物（下の `SOURCES` の 1 か所）の
   どれか 1 つと合う時だけ，読んでよい物と読む．読んでよい物の後ろに，他の経路や但し書きを続けた項目は，
   読んでよい物の他である
-  - 検証の資料，手順の文書，検証の資料に載った画像：その経路と同じ項目（`readable` の `material`
-    `procedure` `images`）．経路は，`./` と `..` を畳み，NFC に直してから比べる
+  - 検証の資料，手順の文書，検証の資料に載った画像，検証の資料に載った文献の PDF：その経路と同じ項目
+    （`readable` の `material` `procedure` `images` `pdfs`）．経路は，`./` と `..` を畳み，NFC に直してから比べる．
+    文献の PDF は，対象のモジュールの文献の節が引く物だけが，資料に載る．引いていない文献の PDF は，
+    読んでよい物の他である
   - その組の作業の置き場の中の物（検証レポートを含む）：作業の置き場（`readable.workspace`）か，その下を指す
     経路で，空白も，`..` も含まない項目．在るかは見ない（消した物を，読んだと書いてもよい）．
     空白を含む項目は，2 つの物を並べた項目と見分けられないので，1 つの経路とは読まない
@@ -210,8 +212,9 @@ Verdict = namedtuple("Verdict", "passed who date defects reservations")
 # - `material`：検証の資料の経路
 # - `procedure`：手順の文書の経路
 # - `images`：検証の資料に載った画像の経路の一覧
+# - `pdfs`：検証の資料に載った文献の PDF の経路の一覧
 # - `workspace`：その組の作業の置き場（フォルダ）の経路
-Readable = namedtuple("Readable", "material procedure images workspace")
+Readable = namedtuple("Readable", "material procedure images pdfs workspace")
 
 
 def listing():
@@ -345,6 +348,10 @@ SOURCES = (
     Source(
         "検証の資料が「読んでよい画像」に並べた画像",
         lambda item, given: any(_same(item, image) for image in given.images),
+    ),
+    Source(
+        "検証の資料が「読んでよい文献の PDF」に並べた PDF",
+        lambda item, given: any(_same(item, pdf) for pdf in given.pdfs),
     ),
     Source(
         "その組の作業の置き場と，その中の物（検証レポートを含む．経路に，空白と .. を含まない物）",

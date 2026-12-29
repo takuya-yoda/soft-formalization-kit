@@ -144,17 +144,20 @@ class 行動の表(unittest.TestCase):
         config = target.run("config", "--json")
         self.assertEqual(config.code, 0, config)
         named = set(quoted(self.column("編集する物")))
-        # 設定のファイルと，例題の文献の一覧を挙げる．他に挙げるのは，設定の項目，自動検証が書く置き場，道具の中の経路だけ
+        # 設定のファイルと，例題の文献の一覧を挙げる．他に挙げるのは，設定の項目，文献の PDF の置き場，
+        # 自動検証が書く置き場，道具の中の経路だけ
         files = {config.json["file"], config.json["config"]["bib"]}
         self.assertTrue(files <= named, named)
         others = {word for word in named - files if not word.startswith("sfk/")}
-        self.assertEqual(others, {"bib", "verification/"})
+        self.assertEqual(others, {"bib", "refs", "refs/", "verification/"})
         self.assertTrue(target.path(config.json["config"]["bib"]).is_file())
+        # 文献の PDF の置き場は，設定の `refs` が決める所（既定のまま）
+        self.assertEqual(config.json["config"]["refs"] + "/", "refs/", config)
         # 行動の列が名指す設定の項目（`[名前]` は，表の形の項目）と，文献の一覧の置き場を決める項目
         items = {word.strip("[]") for word in quoted(self.column("行動"))}
         self.assertTrue({"verify", "modules", "out", "title", "macros", "not_applicable"} <= items, items)
-        self.assertIn("bib", named)
-        for item in sorted(items | {"bib"}):
+        self.assertTrue({"bib", "refs"} <= named, named)
+        for item in sorted(items | {"bib", "refs"}):
             with self.subTest(item=item):
                 self.assertIn(item, config.json["config"])
 

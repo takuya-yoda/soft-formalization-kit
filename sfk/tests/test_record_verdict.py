@@ -176,6 +176,22 @@ class 読んだファイル(unittest.TestCase):
         self.assertEqual(run.code, 1, run)
         self.assertEqual(defects(run), {"read-outside": ["modules/甲/other.png"]}, run)
 
+    def test_引いた文献の_PDF_は_合格を妨げない_引いていない_PDF_は_読んでよい物の他(self):
+        # 文献の PDF の見立て（道具は中身を読まない）．`memo` は引いている物，`other` は引いていない物
+        repo = Repo(self)
+        for name in ("memo", "other"):
+            repo.write("refs/{}.pdf".format(name), b"%PDF-1.4 stand-in")
+        module(repo, "甲", derivation="- 段 1", references="- memo")
+        pair = prepare(self, repo, "甲")
+        write_report(repo, pair, read="- {}\n- refs/memo.pdf".format(pair["material"]))
+        run = record(repo, "甲")
+        self.assertEqual((run.code, run.json["passed"], run.json["defects"]), (0, True, []), run)
+        pair = prepare(self, repo, "甲")
+        write_report(repo, pair, read="- {}\n- `refs/memo.pdf`\n- refs/other.pdf".format(pair["material"]))
+        run = record(repo, "甲")
+        self.assertEqual(run.code, 1, run)
+        self.assertEqual(defects(run), {"read-outside": ["refs/other.pdf"]}, run)
+
     def test_経路は_囲んだバッククォートと_先頭の_ドット_を除いて読む(self):
         repo, pair = prepared(self)
         write_report(

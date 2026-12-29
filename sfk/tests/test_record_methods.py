@@ -227,6 +227,83 @@ class 数値実験の物を移す(unittest.TestCase):
         )
 
 
+# 文献の PDF の見立て．道具は中身を読まないので，任意のバイトでよい
+PDF = b"%PDF-1.4 stand-in"
+# 文献の PDF を置く案内の文（人向けの出力）
+GUIDE = "本文を読めなかった文献が在る時は，PDF を次の経路に置いて，検証し直してください"
+
+
+def guided(run):
+    """人向けの出力の，文献の PDF を置く案内の下に並んだ行の一覧（字下げを除く）．案内が無ければ `None`"""
+    lines = run.stdout.splitlines()
+    found = [at for at, line in enumerate(lines) if line.startswith(GUIDE)]
+    if not found:
+        return None
+    (at,) = found
+    rows = []
+    for line in lines[at + 1 :]:
+        if not line.startswith("  "):
+            break
+        rows.append(line.strip())
+    return rows
+
+
+class 文献の_PDF_を置く案内(unittest.TestCase):
+    """文献との一致確認で，文献の PDF が無い文献が在る時にだけ，`no_pdf` と，人向けの案内が出る"""
+
+    def prepared(self, method="literature", references="- k\n- memo", pdfs=("memo",), toml=None, **parts):
+        """文献 `k`（`.bib` に在る）と `memo`（`.bib` に無い）を引くモジュール「甲」に `verify` を打ち，検証レポートを書く
+
+        `pdfs` は，文献の PDF を置く名前．`parts` は，検証レポートの節
+        """
+        repo = with_bib(self)
+        if toml is not None:
+            repo.write("sfk.toml", toml)
+        for name in pdfs:
+            repo.write("refs/{}.pdf".format(name), PDF)
+        module(repo, "甲", derivation="- 段 1", references=references)
+        write_report(repo, prepare(self, repo, "甲", "--method", method), **parts)
+        return repo
+
+    def test_文献の_PDF_が無い文献が在ると_合格でも不合格でも_名前と置く経路が出る(self):
+        for code, parts in ((0, {}), (1, {"unverified": "- 文献 k の本文を読めなかった"})):
+            with self.subTest(code=code):
+                run = record(self.prepared(**parts), "甲", "literature")
+                self.assertEqual((run.code, run.json["passed"], run.json["no_pdf"]), (code, code == 0, ["k"]), run)
+                run = self.prepared(**parts).run("record", "甲", "--method", "literature")
+                self.assertEqual((run.code, run.stderr), (code, ""), run)
+                (row,) = guided(run)
+                self.assertRegex(row, r"(?<![\w/])k(?![\w/.])")
+                self.assertIn("refs/k.pdf", row)
+                self.assertNotIn("memo", "".join(guided(run)))
+
+    def test_置く経路は_設定の_refs_に従う(self):
+        # 既定の場所（`refs/`）に置いた PDF は，設定を変えた後は，文献の PDF ではない
+        given = dict(toml='bib = "refs.bib"\nrefs = "papers/pdf"\n', references="- k", pdfs=("k",))
+        run = record(self.prepared(**given), "甲", "literature")
+        self.assertEqual((run.code, run.json["no_pdf"]), (0, ["k"]), run)
+        run = self.prepared(**given).run("record", "甲", "--method", "literature")
+        self.assertEqual([row.split("：")[-1] for row in guided(run)], ["papers/pdf/k.pdf"], run)
+
+    def test_名前に_区切りの字が在る文献は_文献の_PDF_を持てないので_並べない(self):
+        # 名前に `/` が在る文献は，文献の PDF を探さない（置いても引けない）．置く経路を案内しない
+        repo = with_bib(self)
+        repo.write("refs.bib", BIB + "@misc{a/b,\n  title = {仮の題 2},\n  url = {https://example.com/},\n}\n")
+        module(repo, "甲", derivation="- 段 1", references="- a/b\n- k")
+        write_report(repo, prepare(self, repo, "甲", "--method", "literature"))
+        run = record(repo, "甲", "literature")
+        self.assertEqual((run.code, run.json["no_pdf"]), (0, ["k"]), run)
+
+    def test_全ての文献に文献の_PDF_が在る時と_他の方法の時は_空の一覧で_案内は出ない(self):
+        for method, pdfs in (("literature", ("k", "memo")), ("derivation", ("memo",)), ("numerical", ("memo",))):
+            with self.subTest(method=method):
+                run = record(self.prepared(method=method, pdfs=pdfs), "甲", method)
+                self.assertEqual((run.code, run.json["no_pdf"]), (0, []), run)
+                run = self.prepared(method=method, pdfs=pdfs).run("record", "甲", "--method", method)
+                self.assertEqual((run.code, guided(run)), (0, None), run)
+                self.assertNotIn("PDF", run.stdout, run)
+
+
 class サブコマンドの説明(unittest.TestCase):
     def test_help_が_方法の符号の一覧を言う(self):
         repo = Repo(self)

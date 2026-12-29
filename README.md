@@ -48,6 +48,7 @@ Codex に「サンドボックスの外で打ってよいか」と尋ねられ�
 │   ├── TEMPLATE.md
 │   ├── VERIFYING.md
 │   └── ...
+├── refs/             # 文献の PDF の置き場（設定で移動可能）
 ├── refs.bib          # 文献の .bib ファイル（設定で移動可能）
 ├── sfk.toml          # 設定ファイル
 └── ...
@@ -119,10 +120,10 @@ Claude / Codex に道具の導入を依頼する．
 「初めて使う」場合と同じ
 
 ### 設定を変更する
-必要であれば `modules/` `refs.bib` の場所を変更する事ができる．
-例えば，どちらも `notes/` の下に移す場合は，Claude / Codex に次のように依頼する
+必要であれば `modules/` `refs.bib` `refs/` の場所を変更する事ができる．
+例えば，どれも `notes/` の下に移す場合は，Claude / Codex に次のように依頼する
 ```text
-`modules/` を `notes/modules/` に，`refs.bib` を `notes/refs.bib` に移動し，`sfk.toml` の `modules` と `bib` を新しい場所にしてください（行や `sfk.toml` が無ければ，足す）．済んだら `python3 sfk check` を打ち，結果をそのまま教えてください
+`modules/` を `notes/modules/` に，`refs.bib` を `notes/refs.bib` に，`refs/` を `notes/refs/` に移動し，`sfk.toml` の `modules`，`bib`，`refs` を新しい場所にしてください（行や `sfk.toml` が無ければ，足す）．済んだら `python3 sfk check` を打ち，結果をそのまま教えてください
 ```
 
 また依存図の属性と確度の段を編集（追加・修正・削除）する事もできる．

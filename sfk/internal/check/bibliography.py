@@ -1,4 +1,4 @@
-"""文献：`.bib` から書誌の 1 行を作り，文献の節を検査する
+"""文献：`.bib` から書誌の 1 行を作り，文献の PDF を探し，文献の節を検査する
 
 入口は `analyse(modules, cfg)` の 1 つである．検査の全体（`checker.py`）が呼ぶ
 
@@ -9,16 +9,24 @@
     module.references    各モジュールの，引いた文献の一覧（下の `Reference`）．書かれた順．属性は `modules.py` の
                          `Module` が宣言していて（読み取りの時点では `None`），ここが埋める
 
-    bibliography.as_json(module)   機械向けの形（辞書の一覧）．`check --json` と，依存図に渡すデータが使う
+    bibliography.as_json(module)   機械向けの形（辞書の一覧）．`check --json` が使う
 
 `.bib` の項目の，生の文字列（`Reference.entry`）も持つ．検証の資料の部品（`material.py`）が，それを使う
 
-読むだけで，何も書かない．外部の命令（`pandoc` など）は使わない
+文献の PDF（設定の `refs` のフォルダの直下の `<名前>.pdf`）を名前から引く所は，ここの 1 か所である
+
+    reference.file                     検査の後の，各文献の，文献の PDF の経路（根からの相対．無ければ `None`）
+    bibliography.pdf_place(cfg, name)  文献の PDF を置く経路（根からの相対）．在るかは見ない．置けない名前では `None`
+
+読むだけで，何も書かない．文献の PDF の中身は読まない．外部の命令（`pandoc` など）は使わない
 
 文献の節の書き方
 
-- 箇条書きに，`.bib` の key を 1 つずつ書く．バッククォートで囲んでも，囲まなくてもよい
-- `.bib` は，設定の `bib` が指す 1 つ．文献を引くモジュールが無ければ，設定も `.bib` も要らない
+- 箇条書きに，名前を 1 つずつ書く．バッククォートで囲んでも，囲まなくてもよい
+- 名前は，`.bib` の key と，文献の PDF（拡張子を除いたファイル名）を，同時に指す．どちらか一方が在れば引ける．
+  両方が在れば，同じ文献の書誌と本文である．どちらにも無い名前は，誤り
+- `.bib` は，設定の `bib` が指す 1 つ．文献を引くモジュールが無い時と，引いた名前の全てに文献の PDF が在る時は，
+  設定も `.bib` も要らない
 
 書誌の 1 行の形
 
@@ -32,6 +40,7 @@
 
 リンクは，`doi` と `eprint`（arXiv）の両方．どちらも無い時だけ `url`（`http://` `https://` で始まる物）
 """
+import posixpath
 import re
 import unicodedata
 from html import escape, unescape
@@ -46,11 +55,13 @@ _NOT_ENTRIES = ("comment", "string", "preamble")
 class Reference:
     """モジュールが引いた文献の 1 つ
 
-    - `cite`：`.bib` の key（書かれた文字のまま．HTML ではない）
-    - `html`：書誌の 1 行（HTML．そのまま頁に置ける）．`.bib` に無い時は空の文字列
+    - `cite`：文献の行の名前（`.bib` の key．書かれた文字のまま．HTML ではない）
+    - `html`：書誌の 1 行（HTML．そのまま頁に置ける）．`.bib` に無く，文献の PDF だけが在る時は，その
+      ファイル名（`<名前>.pdf`）．どちらにも無い時は空の文字列
     - `links`：リンクの一覧．1 つが `{"name": 表示する名前, "href": リンク先}`（どちらも HTML ではない．
-      頁に置く側が逃がす）
-    - `missing`：`.bib` に無いか（設定に `bib` が無い時も真）
+      頁に置く側が逃がす）．`.bib` の欄から作った物だけである
+    - `missing`：`.bib` にも，文献の PDF にも無いか
+    - `file`：文献の PDF の経路（リポジトリの根からの相対．区切りは `/`）．無ければ `None`
     - `entry`：`.bib` の項目の，生の文字列（下の `raw` が切り出した物）．`.bib` に無い時は `None`．
       機械向けの形（`as_json`）には出さない
 
@@ -58,39 +69,106 @@ class Reference:
     鍵と見誤る事が在る為である
     """
 
-    def __init__(self, cite, fields=None, entry=None):
+    def __init__(self, cite, fields=None, entry=None, file=None):
         self.cite = cite
-        self.missing = fields is None
+        self.missing = fields is None and file is None
         self.entry = entry
-        self.html = "" if fields is None else citation(fields)
+        self.file = file
+        if fields is not None:
+            self.html = citation(fields)
+        else:
+            self.html = "" if file is None else escape(posixpath.basename(file), quote=False)
         self.links = [] if fields is None else links(fields)
 
     def as_json(self):
-        return {"cite": self.cite, "html": self.html, "links": self.links, "missing": self.missing}
+        return {
+            "cite": self.cite,
+            "html": self.html,
+            "links": self.links,
+            "missing": self.missing,
+            "file": self.file,
+        }
 
 
 def analyse(modules, cfg):
     """各モジュールの文献の節を読んで `module.references` を埋め，検査の結果を返す．このファイルの冒頭を見よ"""
     findings = []
     entries, texts = None, {}  # `.bib` は，文献を引くモジュールが在る時にだけ読む
+    pdfs = None  # 文献の PDF のフォルダも，同じ
     for module in modules:
         keys = _keys(module, findings)
         module.references = []
-        if keys and cfg.bib is None:
-            shown = "，".join("`{}`".format(key) for key in keys)
-            findings.append(codes.BIB_NOT_CONFIGURED.at(module, keys=shown))
-        elif keys and entries is None:
+        if keys and pdfs is None:
+            pdfs = _pdfs(cfg)
+        if keys and cfg.bib is not None and entries is None:
             entries, texts = _read_file(cfg, findings)
         for key in keys:
-            reference = Reference(key, (entries or {}).get(key), texts.get(key))
+            reference = Reference(key, (entries or {}).get(key), texts.get(key), _pdf_in(pdfs, key))
             module.references.append(reference)
             if cfg.bib is None:
                 continue
             if reference.missing:
-                findings.append(codes.REFERENCE_UNKNOWN.at(module, key=key, bib=reading.relative(cfg.bib, cfg.root)))
-            elif not reference.links:
+                findings.append(
+                    codes.REFERENCE_UNKNOWN.at(
+                        module,
+                        key=key,
+                        bib=reading.relative(cfg.bib, cfg.root),
+                        refs=reading.relative(cfg.refs, cfg.root),
+                    )
+                )
+            elif not reference.links and reference.file is None:
                 findings.append(codes.REFERENCE_NO_LINK.at(module, key=key))
+        if cfg.bib is None:
+            # 文献のファイルが無くても，文献の PDF が在る名前は引ける．誤りは，引いているモジュールごとに 1 件
+            lost = [reference.cite for reference in module.references if reference.missing]
+            if lost:
+                shown = "，".join("`{}`".format(key) for key in lost)
+                findings.append(
+                    codes.BIB_NOT_CONFIGURED.at(module, keys=shown, refs=reading.relative(cfg.refs, cfg.root))
+                )
     return findings
+
+
+def pdf_place(cfg, name):
+    """名前 `name` の文献の PDF を置く経路（リポジトリの根からの相対．区切りは `/`）．在るかは見ない
+
+    ここに置いたファイルが，次の検査で，`Reference.file` に入る（設定の `refs` が指すフォルダの直下の `<名前>.pdf`）．
+    名前に `/` か `\\` が在る時は，文献の PDF を探さないので，置く経路も無い（`None`）
+    """
+    if _unplaceable(name):
+        return None
+    return reading.relative(cfg.refs / (name + PDF_SUFFIX), cfg.root)
+
+
+# 文献の PDF の拡張子．小文字だけを読む
+PDF_SUFFIX = ".pdf"
+
+
+def _unplaceable(name):
+    """名前 `name` が，文献の PDF を持てない名前か：`/` か `\\` が在る（名前で，フォルダの外のファイルを指せなくする為）"""
+    return "/" in name or "\\" in name
+
+
+def _pdfs(cfg):
+    """設定の `refs` のフォルダの直下に在る文献の PDF：名前（拡張子を除く．NFC）→ 根からの相対の経路
+
+    ファイル名は，フォルダの一覧から読む（大文字と小文字を区別しない機器でも，`.PDF` を読まない為）
+    """
+    if not cfg.refs.is_dir():
+        return {}
+    found = {}
+    for path in sorted(cfg.refs.iterdir()):
+        if path.name.endswith(PDF_SUFFIX) and path.is_file():
+            name = unicodedata.normalize("NFC", path.name[: -len(PDF_SUFFIX)])
+            found.setdefault(name, reading.relative(path, cfg.root))
+    return found
+
+
+def _pdf_in(pdfs, name):
+    """`_pdfs` の一覧から，名前 `name` の文献の PDF の経路を引く．名前に `/` か `\\` が在る時は，探さない"""
+    if _unplaceable(name):
+        return None
+    return pdfs.get(unicodedata.normalize("NFC", name))
 
 
 def as_json(module):

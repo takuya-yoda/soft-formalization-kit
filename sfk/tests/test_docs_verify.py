@@ -424,6 +424,20 @@ class 書式の説明の_自動検証の分(unittest.TestCase):
         (row,) = rows_of(run, "甲")
         self.assertEqual((row["counted"], row["files"][0]["outdated"]), (True, True), run)
 
+    def test_検証の資料に_引いた文献の_PDF_の経路が入ると言い_PDF_を変えても指紋は変わらないと言い_その通りである(self):
+        self.assertRegex(self.records, r"(?m)^  - 文献の節が引く文献の PDF の経路")
+        self.assertRegex(self.records, r"文献の PDF を置いても，消しても，差し替えても，[^\n]*変わらない")
+        repo = cited_with_pdf(self)
+        pair = prepare(self, repo, "甲")
+        self.assertIn("`refs/k.pdf`", repo.read(pair["material"]))
+        write_report(repo, pair, read="- {}\n- refs/k.pdf".format(pair["material"]))
+        self.assertEqual(record(repo, "甲", "literature").code, 0)
+        # 検証の後に，文献の PDF を差し替えても，消しても，検査は，検証の資料が変わったと言わない
+        for change in (lambda: repo.write("refs/k.pdf", b"%PDF-1.4 replaced"), repo.path("refs/k.pdf").unlink):
+            change()
+            run = repo.run("check", "--json")
+            self.assertEqual((run.code, results(run, "warning"), results(run, "info")), (0, [], []), run)
+
     def test_設定で変えられる物に_自動検証が行に書く語が在る(self):
         self.assertIn("`[verify]`", self.sections["設定で変えられる物"])
         # 語を変えると，書かれる行の語が変わる
@@ -440,6 +454,19 @@ class 書式の説明の_自動検証の分(unittest.TestCase):
         material = self.repo.read(pair["material"])
         self.assertIn("記号 $x$ は，試料の長さである", material)
         self.assertIn("前提には数えず", material)
+
+
+def cited_with_pdf(case):
+    """仮の文献 `k`（`.bib` に項目が在り，文献の PDF も在る）を引く，導出が「なし」のモジュール「甲」を持つリポジトリ
+
+    文献の PDF は，見立ての物である（道具は中身を読まない）
+    """
+    repo = Repo(case)
+    repo.write("refs.bib", "@article{k,\n  title = {仮の題},\n  year = {2020},\n  doi = {10.0000/example},\n}\n")
+    repo.write("sfk.toml", 'bib = "refs.bib"\n')
+    repo.write("refs/k.pdf", b"%PDF-1.4 stand-in")
+    module(repo, "甲", references="- k")
+    return repo
 
 
 # マニュアルの節「自動検証」と，その小見出し（見出し 3）．この順で在る
@@ -551,6 +578,27 @@ class マニュアルの自動検証の節(unittest.TestCase):
         self.assertEqual(sorted(headings[:-1]), sorted(listed), run)
         self.assertTrue(headings[-1].startswith("検証レポート："), run)
         self.assertEqual(under_modules(repo), before)
+
+    def test_本文を読めなかった文献の_PDF_を置く案内を言い_道具は_その文と経路を出す(self):
+        # 検証の資料に入る物として，引いた文献の PDF を挙げる
+        self.assertRegex(self.body.split("\n### ", 1)[0], r"検証の資料に入るのは，[^\n]*文献の PDF")
+        part = self.parts[RESULTS]
+        (told,) = re.findall(r"「(本文を読めなかった文献が在る時は，[^」]+)」", part)
+        self.assertIn("`refs/<名前>.pdf`", part)
+        # 文献の PDF が無い時：道具の出力に，マニュアルが言う文と，置く経路が出る（終了コードは変わらない）
+        repo = cited_with_pdf(self)
+        repo.path("refs/k.pdf").unlink()
+        write_report(repo, prepare(self, repo, "甲"))
+        run = repo.run("record", "甲", "--method", "literature")
+        self.assertEqual(run.code, 0, run)
+        self.assertIn(told, run.stdout.splitlines(), run)
+        self.assertRegex(run.stdout, r"(?m)^  k：refs/k\.pdf$")
+        # 置いてから頼み直すと，案内は出ない
+        repo.write("refs/k.pdf", b"%PDF-1.4 stand-in")
+        write_report(repo, prepare(self, repo, "甲"))
+        run = repo.run("record", "甲", "--method", "literature")
+        self.assertEqual(run.code, 0, run)
+        self.assertNotIn(told, run.stdout, run)
 
     def test_作業の置き場として言う経路は_実際の置き場で_不合格で残り_合格で消える(self):
         part = self.parts[RESULTS]

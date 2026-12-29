@@ -207,6 +207,18 @@ class 出力先(unittest.TestCase):
                 module(repo, "甲")
                 self.assert_stopped_untouched(repo, "out")
 
+    def test_出力先が文献の_PDF_のフォルダの中に在る時は_書かずに止まる(self):
+        # （出力先，設定の `refs`．無ければ既定の `refs`）．フォルダは，在っても無くても同じ
+        for out, refs in (("refs", None), ("refs/out", None), ("文献/pdf/出力", "文献/pdf")):
+            with self.subTest(out=out, refs=refs):
+                repo = Repo(self)
+                repo.write("sfk.toml", 'out = "{}"\n'.format(out) + ('refs = "{}"\n'.format(refs) if refs else ""))
+                module(repo, "甲")
+                if refs:
+                    repo.write(refs + "/key.pdf", b"%PDF-")
+                run = self.assert_stopped_untouched(repo, "out")
+                self.assertIn(refs or "refs", run.json["reason"], run)
+
     def test_出力先がフォルダでない時は_終了コード_2(self):
         repo = Repo(self)
         repo.write("sfk.toml", 'out = "docs"\n')

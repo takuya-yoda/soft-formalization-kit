@@ -76,6 +76,7 @@ class 文献の節(unittest.TestCase):
                         {"name": "arXiv:0000.00001", "href": "https://arxiv.org/abs/0000.00001"},
                     ],
                     "missing": False,
+                    "file": None,
                 }
             ],
             run,
@@ -108,9 +109,11 @@ class 文献の節(unittest.TestCase):
         error = found(run, "reference-unknown")[0]
         self.assertEqual((error["module"], error["file"]), ("甲", "modules/甲/甲.md"), run)
         self.assertIn("Nanashi:2000aa", error["text"], run)
-        # 無い文献も，一覧には残る（依存図が「.bib に無い」と出せるように）
+        # 無い文献も，一覧には残る（依存図が「無い」と出せるように）
         self.assertEqual(
-            references(run)[1], {"cite": "Nanashi:2000aa", "html": "", "links": [], "missing": True}, run
+            references(run)[1],
+            {"cite": "Nanashi:2000aa", "html": "", "links": [], "missing": True, "file": None},
+            run,
         )
         self.assertFalse(references(run)[0]["missing"], run)
 
@@ -164,6 +167,108 @@ class 文献の節(unittest.TestCase):
         self.assertIn("文献", columns, rows[0])
         cells = {row.split("|")[1].strip(): row.split("|")[columns.index("文献") + 1].strip() for row in rows[2:]}
         self.assertEqual(cells, {"`甲`": "`Kou:2020ab`，`Nanashi:2000aa`", "`乙`": "無い"})
+
+
+# 見立ての文献の PDF．道具は中身を読まないので，任意のバイトでよい
+PDF = b"%PDF-1.4 \x00\xff not a real paper\n"
+
+
+class 文献の_PDF(unittest.TestCase):
+    """「文献」の行の名前は，文献のファイルの key と，設定の `refs` のフォルダの直下の `<名前>.pdf` を，同時に指す"""
+
+    def test_文献の_PDF_だけの文献は_文献のファイルに_key_が無くても_誤りにならない(self):
+        repo = repo_with(self, references="- Shiryo:2000aa")
+        repo.write("refs/Shiryo:2000aa.pdf", PDF)
+        run = check(repo)
+        self.assertEqual(run.code, 0, run)
+        self.assertEqual(run.json["results"], [], run)
+        # 書誌の 1 行の所は，ファイル名になる
+        self.assertEqual(
+            references(run),
+            [
+                {
+                    "cite": "Shiryo:2000aa",
+                    "html": "Shiryo:2000aa.pdf",
+                    "links": [],
+                    "missing": False,
+                    "file": "refs/Shiryo:2000aa.pdf",
+                }
+            ],
+            run,
+        )
+
+    def test_文献のファイルにも_文献の_PDF_にも在る文献は_書誌の_1_行と_PDF_の経路を持つ(self):
+        repo = repo_with(self, references="- Tei:1900aa")
+        repo.write("refs/Tei:1900aa.pdf", PDF)
+        run = check(repo)
+        self.assertEqual(run.code, 0, run)
+        # リンクにできる欄が無い文献でも，文献の PDF が在れば，知らせない
+        self.assertEqual(run.json["results"], [], run)
+        self.assertEqual(
+            references(run),
+            [
+                {
+                    "cite": "Tei:1900aa",
+                    "html": "de Téi, <em>An invented book</em> (1900)",
+                    "links": [],
+                    "missing": False,
+                    "file": "refs/Tei:1900aa.pdf",
+                }
+            ],
+            run,
+        )
+
+    def test_文献のファイルにも_文献の_PDF_にも無い名前は誤り(self):
+        repo = repo_with(self, references="- Nanashi:2000aa")
+        repo.write("refs/Betsu:2000aa.pdf", PDF)  # どのモジュールも引かない PDF には，何も言わない
+        run = check(repo)
+        self.assertEqual(run.code, 1, run)
+        self.assertEqual([r["code"] for r in run.json["results"]], ["reference-unknown"], run)
+        # 文は，探した 2 つの所（文献のファイルと，文献の PDF のフォルダ）を言う
+        text = found(run, "reference-unknown")[0]["text"]
+        for word in ("Nanashi:2000aa", "`refs.bib`", "`refs`", ".pdf"):
+            self.assertIn(word, text, run)
+        self.assertEqual(
+            references(run),
+            [{"cite": "Nanashi:2000aa", "html": "", "links": [], "missing": True, "file": None}],
+            run,
+        )
+
+    def test_設定に_bib_が無い時の誤りは_文献の_PDF_が無い名前だけを言う(self):
+        repo = repo_with(self, bib=None, references="- Shiryo:2000aa\n- Nanashi:2000aa")
+        repo.write("refs/Shiryo:2000aa.pdf", PDF)
+        run = check(repo)
+        self.assertEqual(run.code, 1, run)
+        self.assertEqual([r["code"] for r in run.json["results"]], ["bib-not-configured"], run)
+        text = found(run, "bib-not-configured")[0]["text"]
+        for word in ("Nanashi:2000aa", "`bib`", "`refs`", ".pdf"):
+            self.assertIn(word, text, run)
+        self.assertNotIn("Shiryo:2000aa", text, run)
+        self.assertEqual([r["missing"] for r in references(run)], [False, True], run)
+
+    def test_設定の_refs_を変えると_新しい場所の_PDF_を引く(self):
+        repo = repo_with(self, bib=None, references="- Shiryo:2000aa\n- Moto:2000aa")
+        repo.write("sfk.toml", 'refs = "文献/pdf"\n')
+        repo.write("文献/pdf/Shiryo:2000aa.pdf", PDF)
+        repo.write("refs/Moto:2000aa.pdf", PDF)  # 既定の場所は，もう見ない
+        run = check(repo)
+        self.assertEqual(run.code, 1, run)
+        self.assertEqual(
+            [(r["cite"], r["file"]) for r in references(run)],
+            [("Shiryo:2000aa", "文献/pdf/Shiryo:2000aa.pdf"), ("Moto:2000aa", None)],
+            run,
+        )
+        self.assertIn("`文献/pdf`", found(run, "bib-not-configured")[0]["text"], run)
+
+    def test_名前に_斜線が在る時は_文献の_PDF_を探さない(self):
+        # フォルダの下のフォルダと，フォルダの外の PDF は，名前で指せない
+        repo = repo_with(self, bib=None, references="- 下/Shiryo\n- ../Soto")
+        repo.write("refs/下/Shiryo.pdf", PDF)
+        repo.write("Soto.pdf", PDF)
+        run = check(repo)
+        self.assertEqual(run.code, 1, run)
+        self.assertEqual([r["code"] for r in run.json["results"]], ["bib-not-configured"], run)
+        self.assertEqual([(r["missing"], r["file"]) for r in references(run)], [(True, None), (True, None)], run)
 
 
 class bib_の読み(unittest.TestCase):

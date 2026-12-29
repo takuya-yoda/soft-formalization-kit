@@ -113,6 +113,25 @@ class 例題の検証(unittest.TestCase):
 
 
 @NEEDS_EXAMPLE
+class 例題の文献(unittest.TestCase):
+    """例題は，文献の PDF を置かない状態で写す（`example` は，`refs/` を写さない）"""
+
+    def test_読めなかった文献の代わりに足した文献は_例題のどこにも無い(self):
+        # 本文を読めなかった文献の代わりに足して在った文献（key と，arXiv の番号）．文献のファイル，モジュール，
+        # 検証レポートの，どれにも残さない
+        repo = example(self)
+        files = [path for path in repo.files() if not path.startswith("sfk/")]
+        self.assertTrue([path for path in files if path.endswith(".bib")], files)
+        for gone in (b"floquet-magnus-2026", b"2507.02736"):
+            self.assertEqual([path for path in files if gone in repo.path(path).read_bytes()], [], gone)
+
+    def test_定義のモジュールは_文献を_2_つ引き_どちらも文献のファイルに在る(self):
+        (module,) = [m for m in checked(self)["modules"] if m["name"] == "kapitza-pendulum"]
+        cited = [(reference["cite"], reference["missing"]) for reference in module["references"]]
+        self.assertEqual(cited, [("mechanics-1976", False), ("dynamical-stability-1965", False)])
+
+
+@NEEDS_EXAMPLE
 class 例題の添付(unittest.TestCase):
     def test_添付のスクリプトを打ち直しても_図も数値の記録も_1_バイトも変わらない(self):
         repo = example(self)

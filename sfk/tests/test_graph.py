@@ -7,8 +7,10 @@
 ここでは試さない（人が頁を開いて見る）
 """
 import json
+import posixpath
 import re
 import unittest
+from urllib.parse import unquote
 
 from sample import module, results
 from support import Repo, distribution
@@ -339,6 +341,9 @@ BIB = """
 }
 """
 
+# 見立ての文献の PDF．道具は中身を読まないので，任意のバイトでよい
+PDF = b"%PDF-1.4 \x00\xff not a real paper\n"
+
 
 class 添付と文献(unittest.TestCase):
     def test_添付は写されず_相対の経路で引かれ_画像はプレビューが出る(self):
@@ -408,8 +413,66 @@ class 添付と文献(unittest.TestCase):
             ],
         )
         self.assertEqual(unknown, {"cite": "Nobody:2000", "html": "", "links": [], "missing": True})
-        # check --json の文献の欄と同じ物
-        self.assertEqual({m["name"]: m for m in run.json["modules"]}["甲"]["references"], [known, unknown])
+        # check --json の文献の欄は，これに `file`（文献の PDF の経路．ここでは無い）を足した物
+        self.assertEqual(
+            {m["name"]: m for m in run.json["modules"]}["甲"]["references"],
+            [dict(known, file=None), dict(unknown, file=None)],
+        )
+
+    def test_文献の_PDF_が在る文献は_リンクの末尾に_PDF_のリンクを持つ(self):
+        repo = Repo(self)
+        repo.write("refs.bib", BIB)
+        repo.write("sfk.toml", 'bib = "refs.bib"\n')
+        repo.write("refs/Kou:2015.pdf", PDF)
+        repo.write("refs/Shiryo:2000aa.pdf", PDF)
+        module(repo, "甲", references="- Kou:2015\n- Shiryo:2000aa")
+        run = repo.run("graph", "--json")
+        self.assertEqual((run.code, results(run, "error")), (0, []), run)
+        both, only = by_id(embedded(repo))["甲"]["refs"]
+        # リンク先は，頁（sfk/out/graph.html）からの相対の経路
+        self.assertEqual(
+            both["links"],
+            [
+                {"name": "DOI", "href": "https://doi.org/10.1000/example.114"},
+                {"name": "arXiv:1405.3988", "href": "https://arxiv.org/abs/1405.3988"},
+                {"name": "PDF", "href": "../../refs/Kou%3A2015.pdf"},
+            ],
+        )
+        # 文献の PDF だけの文献は，書誌の 1 行の所に，ファイル名が出る
+        self.assertEqual(
+            only,
+            {
+                "cite": "Shiryo:2000aa",
+                "html": "Shiryo:2000aa.pdf",
+                "links": [{"name": "PDF", "href": "../../refs/Shiryo%3A2000aa.pdf"}],
+                "missing": False,
+            },
+        )
+        # 文献の PDF は，出力先に写されない（添付と同じ）
+        self.assertNotIn(".pdf", " ".join(repo.files("sfk/out")))
+        # check --json のリンクには足されない（そちらは，欄 `file` が経路を持つ）
+        self.assertEqual(
+            [
+                (found["file"], [link["name"] for link in found["links"]])
+                for found in {m["name"]: m for m in run.json["modules"]}["甲"]["references"]
+            ],
+            [("refs/Kou:2015.pdf", ["DOI", "arXiv:1405.3988"]), ("refs/Shiryo:2000aa.pdf", [])],
+        )
+
+    def test_出力先と文献の_PDF_の置き場を変えても_PDF_のリンクは_頁から文献の_PDF_を指す(self):
+        repo = Repo(self)
+        repo.write("sfk.toml", 'out = "docs/図"\nrefs = "文献/pdf"\n')
+        repo.write("文献/pdf/Shiryo:2000aa.pdf", PDF)
+        module(repo, "甲", references="- Shiryo:2000aa")
+        self.assertEqual(repo.run("graph").code, 0)
+        (found,) = by_id(embedded(repo, "docs/図"))["甲"]["refs"]
+        (link,) = found["links"]
+        self.assertEqual(link["name"], "PDF")
+        # ブラウザと同じに読む：`%` の符号を文字に戻し，頁の在るフォルダからの相対として解く
+        self.assertEqual(
+            posixpath.normpath(posixpath.join("docs/図", unquote(link["href"]))), "文献/pdf/Shiryo:2000aa.pdf"
+        )
+        self.assertNotIn(":", link["href"])  # `%` の符号にした形
 
 
 class 同梱の物(unittest.TestCase):
@@ -650,6 +713,13 @@ class 結果の出し方(unittest.TestCase):
         for gone in ("モジュールの色：属性", "右上の丸印", "<h3>操作</h3>"):
             self.assertNotIn(gone, page(repo))
         self.assertNotIn("ブロック", repo.read("sfk/out/check.md"))
+
+    def test_頁の文言が_文献のファイルにも文献の_PDF_にも無い文献だと言う(self):
+        repo = Repo(self)
+        module(repo, "甲")
+        self.assertEqual(repo.run("graph").code, 0)
+        self.assertIn("文献の一覧（.bib）にも，文献の PDF にも無い", page(repo))
+        self.assertNotIn("文献の一覧（.bib）に無い", page(repo))
 
     def test_雛形に_行頭の数式の塊の余白と_食い違う行の表示が在る(self):
         # 見た目そのものは人が見る．ここでは，雛形が，頁の描画の出す要素（p.math-block）と，

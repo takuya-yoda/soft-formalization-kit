@@ -118,7 +118,7 @@ class サブコマンドの説明(unittest.TestCase):
     def test_help_が_読んでよい物を_種類ごとに言う(self):
         repo, pair = prepared(self)
         usage = repo.run("record", "--help").stdout
-        for word in ("検証の資料", pair["procedure"], "読んでよい画像", "作業の置き場", "https://"):
+        for word in ("検証の資料", pair["procedure"], "読んでよい画像", "読んでよい文献の PDF", "作業の置き場", "https://"):
             self.assertIn(word, usage)
 
     def test_手順の文書が_1_項目に_1_つの経路か_URL_と言う(self):

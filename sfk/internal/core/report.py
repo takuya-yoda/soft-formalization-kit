@@ -81,7 +81,8 @@ def _module_json(module):
     # 前提：参照は `{"ref": モジュール名}`，地の文は `{"text": 文}`．線を引けなかった参照には `missing`
     out["premises"] = [_premise_json(premise) for premise in module.premises]
 
-    # 文献：1 件が `cite`（.bib の key），`html`（書誌の 1 行），`links`（`name` と `href`），`missing`（.bib に無い）
+    # 文献：1 件が `cite`（.bib の key），`html`（書誌の 1 行），`links`（`name` と `href`），
+    # `missing`（.bib にも，文献の PDF にも無い），`file`（文献の PDF の経路．無ければ `None`）
     out["references"] = bibliography.as_json(module)
 
     return out

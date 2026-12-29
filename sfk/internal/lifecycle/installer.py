@@ -119,9 +119,11 @@ def _example(source, target):
     """配布元の例題の経路（根からの相対）を，名前順で返す．置けない時は止まる
 
     例題は，配布元の設定（`sfk.toml`．無ければ既定値）が指すモジュールの根の中の全てのファイルと，
-    設定が指す文献のファイル，設定そのものである．Python のキャッシュとリンクは，例題にしない．
-    導入先に，モジュールの根・文献のファイル・設定と同じ経路の物が在る時は，利用者の物に
-    混ぜない為に，止まる
+    設定が指す文献のファイル，設定が指す文献の PDF のフォルダ（`refs`）の中の全てのファイル，設定そのものである．
+    Python のキャッシュとリンクは，例題にしない．文献の PDF のフォルダは，配布元に無いか，中にファイルが
+    無ければ，置かない．
+    導入先に，モジュールの根・文献のファイル・文献の PDF のフォルダ・設定と同じ経路の物が在る時は，
+    利用者の物に混ぜない為に，止まる
     """
     settings = configs.load(source)
     roots = [settings.modules] + ([settings.bib] if settings.bib is not None else [])
@@ -132,17 +134,18 @@ def _example(source, target):
                 "，".join(outside)
             )
         )
-    found = []
-    for folder, folders, names in os.walk(str(settings.modules)):
-        folders[:] = [name for name in folders if name != "__pycache__"]
-        found += [Path(folder) / name for name in names if not name.endswith(".pyc")]
-    found = sorted(file.relative_to(source).as_posix() for file in found if file.is_file() and not file.is_symlink())
+    found = _files(source, settings.modules)
     if not found:
         raise Stop(
             "配布元に例題が有りません（モジュールの根 {} にファイルが無い）．何も書いていません．"
             "例題を置かずに道具だけを入れる時は，`--example` を外して打ち直してください".format(settings.modules)
         )
     places = [settings.modules.relative_to(source).as_posix()]
+    # 文献の PDF のフォルダは，リポジトリの根の中に在る（外を指す設定は，設定の誤りで止まる）
+    papers = _files(source, settings.refs)
+    if papers:
+        places.append(settings.refs.relative_to(source).as_posix())
+        found += papers
     for file in (settings.bib, settings.file):
         if file is not None and file.is_file() and not file.is_symlink():
             places.append(file.relative_to(source).as_posix())
@@ -155,6 +158,16 @@ def _example(source, target):
             data={"existing": existing},
         )
     return sorted(found)
+
+
+def _files(source, folder):
+    """配布元 `source` のフォルダ `folder` の中の全てのファイル（根からの相対．名前順）．
+    Python のキャッシュとリンクは除く．フォルダが無ければ，空"""
+    found = []
+    for path, folders, names in os.walk(str(folder)):
+        folders[:] = [name for name in folders if name != "__pycache__"]
+        found += [Path(path) / name for name in names if not name.endswith(".pyc")]
+    return sorted(file.relative_to(source).as_posix() for file in found if file.is_file() and not file.is_symlink())
 
 
 def _place(source, target, paths):

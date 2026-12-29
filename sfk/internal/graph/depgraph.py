@@ -19,7 +19,7 @@
 本文（要約・前提・導出・主張・添付の行）は，HTML にせず，`.md` の文字のまま渡す．頁の側が，
 同梱の markdown-it と数式の規則（`page/sfk_markdown.js`）で HTML にし，KaTeX で数式を組む．
 手で動かした配置は，頁がブラウザに覚えさせる（`page/sfk_layout.js`．道具は関わらない）．
-外部の命令は呼ばない．添付と画像は出力先に写さず，元のファイルを，頁からの相対の経路で引く
+外部の命令は呼ばない．添付と画像と文献の PDF は出力先に写さず，元のファイルを，頁からの相対の経路で引く
 
 図に渡すデータ（頁の `<script id="data" type="application/json">` の中の JSON）
 
@@ -54,7 +54,9 @@
     levels        確度．{"author": 番号, "third": 番号}
     attachments   添付の行の一覧．1 行が text（.md の 1 行），files（ファイル名 → 頁から見たリンク先．
                   ファイルが無い時は null），images（プレビューを出す画像．1 つが name と href）
-    refs          文献の一覧．1 件が cite html links missing（`bibliography.as_json`）
+    refs          文献の一覧．1 件が cite html links missing（`bibliography.py` の `Reference`．`check --json` の
+                  欄のうち，file は持たない）．文献の PDF が在る文献は，links の末尾に，名前「PDF」のリンクを持つ
+                  （リンク先は，頁から見た相対の経路．`check --json` の links には無い）
 
 添付の頁などを足す部品が使える物
 
@@ -72,7 +74,7 @@ import re
 from html import escape, unescape
 from urllib.parse import quote, unquote
 
-from check import bibliography, confidence
+from check import confidence
 from core import modules
 from core.common import INTERNAL, Stop
 
@@ -202,8 +204,25 @@ def _module(module, cfg, linked):
         "levels": {key: confidence.rank(cfg, module.confidence[key]) for key, _section in confidence.KINDS},
         "attachments": [_attachment(module, attachment, cfg.out, linked) for attachment in module.attachments],
         # 文献：1 件が `cite`（.bib の key），`html`（書誌の 1 行），`links`（`name` と `href`），`missing`
-        "refs": bibliography.as_json(module),
+        "refs": [_reference(reference, cfg) for reference in module.references],
     }
+
+
+# 文献の PDF を開くリンクの名前
+PDF_LINK = "PDF"
+
+
+def _reference(reference, cfg):
+    """文献の 1 件．`check --json` の欄のうち，`file`（文献の PDF の，根からの相対の経路）は持たない
+
+    文献の PDF が在る文献は，リンクの並びの末尾に，それを開くリンクを持つ．添付と同じく，PDF は写さず，
+    元のファイルを，頁からの相対の経路で引く
+    """
+    out = reference.as_json()
+    file = out.pop("file")
+    if file is not None:
+        out["links"] = out["links"] + [{"name": PDF_LINK, "href": href(cfg.root / file, cfg.out)}]
+    return out
 
 
 def _premise(premise):

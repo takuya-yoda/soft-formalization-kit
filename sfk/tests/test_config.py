@@ -15,6 +15,7 @@ from support import TOOL, Repo
 DEFAULTS = {
     "format": 1,
     "modules": "modules",
+    "refs": "refs",
     "out": "sfk/out",
     "title": "依存図",
     "attribute": [
@@ -63,6 +64,7 @@ FULL = """
 format = 1
 modules = "notes/モジュール"
 bib = "文献/refs.bib"
+refs = "文献/pdf"
 out = "docs/図"
 title = "試しの依存図"
 
@@ -173,6 +175,7 @@ class 設定の読み(unittest.TestCase):
                 "format": 1,
                 "modules": "notes/モジュール",
                 "bib": "文献/refs.bib",
+                "refs": "文献/pdf",
                 "out": "docs/図",
                 "title": "試しの依存図",
                 "attribute": [
@@ -268,6 +271,7 @@ class 設定の読み(unittest.TestCase):
             ("format = 1.0\n", "format", ["format"]),
             ("modules = 3\n", "modules", ["modules"]),
             ('bib = ["refs.bib"]\n', "bib", ["bib"]),
+            ("refs = 3\n", "refs", ["refs"]),
             ("out = false\n", "out", ["out"]),
             ("title = 2026-12-18\n", "title", ["title"]),
             ('attribute = "仮説"\n', "attribute", ["attribute"]),
@@ -303,6 +307,18 @@ class 設定の読み(unittest.TestCase):
             # bib が指すファイルが無い
             ('bib = "無い.bib"\n', "bib", ["bib", "無い.bib"]),
             ('bib = "modules"\n', "bib", ["bib"]),  # フォルダは，ファイルでない
+            # refs（文献の PDF のフォルダ）が，ファイルを指す．フォルダが無いのは，誤りでない
+            ('refs = "sfk.toml"\n', "refs", ["refs", "フォルダ"]),
+            # refs が，リポジトリの根の外を指す
+            ('refs = "../外"\n', "refs", ["refs", "../外", "根の外"]),
+            # refs が，道具のフォルダと重なる（同じ，その中，それを含む）
+            ('refs = "sfk"\n', "refs", ["refs", "sfk/"]),
+            ('refs = "sfk/refs"\n', "refs", ["refs", "sfk/"]),
+            ('refs = "."\n', "refs", ["refs", "sfk/"]),
+            # refs が，モジュールの根と重なる（同じ，その中，それを含む）
+            ('refs = "modules"\n', "refs", ["refs", "モジュールの根"]),
+            ('refs = "modules/甲"\n', "refs", ["refs", "モジュールの根"]),
+            ('modules = "文献/pdf/modules"\nrefs = "文献/pdf"\n', "refs", ["refs", "モジュールの根"]),
             # 知らない format
             ("format = 2\n", "format", ["format", "2"]),
             ("format = 0\n", "format", ["format"]),
@@ -388,6 +404,18 @@ class 設定の表示(unittest.TestCase):
         before, after = self.roundtrip()
         self.assertEqual(before, after)
         self.assertEqual((after["attribute"], after["method"]), ([], []))
+
+    def test_表示に_refs_の行と_その説明の行が在る(self):
+        shown = self.repo.run("config")
+        self.assertEqual(shown.code, 0, shown)
+        lines = shown.stdout.splitlines()
+        # 既定値．フォルダが無くても，誤りにならない
+        self.assertFalse(self.repo.path("refs").exists())
+        at = lines.index('refs = "refs"')
+        self.assertTrue(lines[at - 1].startswith("# "), shown)
+        self.assertIn("文献の PDF", lines[at - 1], shown)
+        self.repo.write("sfk.toml", 'refs = "文献/pdf"\n')
+        self.assertIn('refs = "文献/pdf"', self.repo.run("config").stdout.splitlines())
 
     def test_config_は何も書かない(self):
         self.repo.write("modules/甲/甲.md", "# 甲\n")

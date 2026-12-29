@@ -19,7 +19,9 @@ sfk.toml が無ければ，全て既定値が出る．引数は無い．何も�
 リポジトリの根の sfk.toml に写して，変えたい所だけを直す．直した後に，もう 1 度
 このサブコマンドを打てば，読めたかどうかが分かる
 
-- 経路（modules bib out）は，リポジトリの根（sfk/ の 1 つ上）からの相対で書く
+- 経路（modules bib refs out）は，リポジトリの根（sfk/ の 1 つ上）からの相対で書く
+- refs は，文献の PDF を置くフォルダである．「文献」の行の名前と同じ名前の PDF（<名前>.pdf）を，
+  その直下に置く．フォルダは，無くてもよい（文献の PDF が 1 つも無いのと同じ）
 - [[attribute]] [[level]] [[method]] と [not_applicable] は，書くと既定を丸ごと置き換える．
   要らない物は消してよいが，一部だけを変えたい時も，残す物を全て書く
 - [macros] は既定に足される．同じ名前を書くと上書きする
@@ -43,6 +45,8 @@ sfk.toml が無ければ，全て既定値が出る．引数は無い．何も�
     名前の重複（属性，段，方法），[[attribute]] の prefix の重複，段と同じ名前の対象外
     段に無い名前を指す方法，段が 1 つも無い
     bib が指すファイルが無い
+    refs（文献の PDF のフォルダ）が，ファイルを指す，リポジトリの根の外を指す，道具のフォルダ sfk/ と
+    重なる，モジュールの根と重なる（重なるとは，同じ，その中，それを含む）
     modules（モジュールの根）が，道具のフォルダ sfk/ と重なる（同じ，その中，それを含む．modules = "."
     など）．モジュールの根は，sfk/ の外の，別のフォルダにする
 
@@ -58,6 +62,7 @@ NOTES = {
     "format": "書式の版",
     "modules": "モジュールの根",
     "bib": "文献の .bib",
+    "refs": "文献の PDF のフォルダ．「文献」の行の名前と同じ名前の PDF（<名前>.pdf）を，直下に置く．無くてもよい",
     "out": "出力先",
     "title": "依存図の頁の題（ブラウザのタブに出る）",
     "attribute": "属性．並び順が図の段の順．dark（暗い表示の色）と prefix（フォルダ名の接頭辞）は任意",
@@ -122,7 +127,7 @@ def to_toml(data, exists):
         "# この表示をリポジトリの根の sfk.toml に写し，変えたい所だけを直せば，設定を変えられます",
         "",
     ]
-    for name in ("format", "modules", "bib", "out", "title"):
+    for name in ("format", "modules", "bib", "refs", "out", "title"):
         lines.append("# " + NOTES[name])
         if name in data:
             lines.append(line_of(name, data[name]))

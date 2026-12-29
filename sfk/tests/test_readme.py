@@ -37,7 +37,7 @@ import re
 import shutil
 import unittest
 
-from sample import text_of
+from sample import module, text_of
 from support import GUIDES, Repo, run_cli
 from test_concept import CONCEPT
 from test_documents import MANUAL, assert_accepted, commands, fenced
@@ -58,11 +58,13 @@ WINDOW_ONLY = (LICENSE, CONCEPT)
 # README が名指してよい，道具の中の文書
 DOCUMENTS = ("sfk/SKILL.md", "sfk/FORMAT.md", "sfk/TEMPLATE.md", "sfk/VERIFYING.md", "sfk/FLOW.md")
 
-# 配布元の例題に見立てた物（根からの相対の経路 → 中身）：自動検証を頼めるモジュール 1 つ，文献の一覧，それを指す設定
+# 配布元の例題に見立てた物（根からの相対の経路 → 中身）：自動検証を頼めるモジュール 1 つ，文献の一覧，それを指す設定，
+# 文献の PDF の置き場（置き方の説明だけが入っている）
 MODULE = "甲"
 EXAMPLE = {
     "modules/甲/甲.md": text_of(MODULE, derivation="- 段 1"),
     "refs.bib": "@book{landau1976,\n  title = {Mechanics},\n}\n",
+    "refs/README.md": "# 文献の PDF の置き場\n",
     "sfk.toml": 'bib = "refs.bib"\n',
 }
 
@@ -160,9 +162,12 @@ class 依頼文の命令(unittest.TestCase):
         request = move_request(self, self.requests)
         # 移す物と移す先の組
         pairs = moves(request)
-        self.assertEqual([old.rstrip("/") for old, _new in pairs], ["modules", "refs.bib"])
+        self.assertEqual([old.rstrip("/") for old, _new in pairs], ["modules", "refs.bib", "refs"])
         self.assertIn("`python3 sfk check`", request)
         target = placed(self)
+        # 利用者が，文献の PDF を置き，それだけを引く（文献の一覧に key が無い）モジュールを書いて在る
+        target.write("refs/手元の文献.pdf", b"%PDF-1.4 \x00\xff")
+        module(target, "乙", references="- 手元の文献")
         before = target.run("check", "--json")
         self.assertEqual(before.code, 0, before)
         mine = {path[len("modules/"):]: digest for path, digest in target.hashes("modules").items()}
@@ -181,6 +186,9 @@ class 依頼文の命令(unittest.TestCase):
         # モジュールの中身は，移した先で同じ
         root = places["modules"] + "/"
         self.assertEqual({path[len(root):]: digest for path, digest in target.hashes(places["modules"]).items()}, mine)
+        # 文献の PDF は，移した先の物が引かれる
+        (read,) = {found["name"]: found for found in after.json["modules"]}["乙"]["references"]
+        self.assertEqual(read["file"], places["refs"] + "/手元の文献.pdf", after)
 
     def test_初めの導入の依頼文の後に_Codex_にサンドボックスの外で打ってよいかと尋ねられた時も_承認して良いと言う(self):
         # 導入の依頼文は，サンドボックスに止められた命令を，外で打ち直させる（`test_manual.依頼文`）．外で打ち直す時に，
@@ -230,7 +238,7 @@ class 名指す経路(unittest.TestCase):
         target = placed(self)
         # 導入の後のフォルダの図に挙げた物
         listed = tree(self.text)
-        self.assertTrue({"sfk/", "modules/", "sfk.toml", "refs.bib", ".claude/", ".agents/"} <= set(listed), listed)
+        self.assertTrue({"sfk/", "modules/", "sfk.toml", "refs.bib", "refs/", ".claude/", ".agents/"} <= set(listed), listed)
         for path in listed:
             with self.subTest(figure=path):
                 self.assertTrue(target.path(path).exists())
@@ -264,6 +272,20 @@ class 名指す経路(unittest.TestCase):
                 else:
                     self.assertTrue(target.path(path).exists())
                     self.assertEqual(target.path(path).is_dir(), path.endswith("/"))
+
+    def test_フォルダの図は_文献の_PDF_の置き場を_文献のファイルと並べて書き_設定で移せると言う(self):
+        # 図の行（枝の印の後の名前 → その行）
+        rows = {row.group(1): row.group(0) for row in re.finditer(r"[├└]── (\S+).*", figure(self.text))}
+        self.assertIn("refs/", rows, figure(self.text))
+        # 文献のファイル `refs.bib` と，隣り合う
+        listed = tree(self.text)
+        self.assertEqual(abs(listed.index("refs/") - listed.index("refs.bib")), 1, listed)
+        # 説明は，文献の PDF の置き場である事と，設定で移せる事（モジュールの根，文献のファイルと同じ言い方）
+        self.assertIn("PDF", rows["refs/"])
+        (movable,) = set(re.findall(r"（設定で[^）]*）", rows["modules/"]))
+        for name in ("refs.bib", "refs/"):
+            with self.subTest(name=name):
+                self.assertIn(movable, rows[name])
 
     def test_検証レポートの置き場は_不合格と合格で_書いた通り(self):
         places = [path for path in named(self.text) if "verif" in path]

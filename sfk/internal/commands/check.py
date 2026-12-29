@@ -54,8 +54,10 @@ DETAIL = """
             missing（ファイルが無い時に true），outdated（ファイルが検証レポートで，その指紋が今の
             検証の資料の指紋と食い違う時に true．検証の後に，導出などの検証の資料が変わっている）．
             確度には関わらない）
-            references は引いた文献の一覧．1 件が cite（.bib の key），html（書誌の 1 行），
-            links（リンクの一覧．1 つが name と href），missing（.bib に無い時に true）
+            references は引いた文献の一覧．1 件が cite（文献の行の名前．.bib の key），html（書誌の 1 行．
+            .bib に無く，文献の PDF だけが在る時は，そのファイル名），links（リンクの一覧．1 つが name と href），
+            missing（.bib にも，文献の PDF にも無い時に true），file（文献の PDF の経路．リポジトリの根からの
+            相対．無ければ null．文献の PDF は，設定の refs のフォルダの直下の <名前>.pdf）
   edges     線の一覧．1 本が [前提のモジュール名, それを使うモジュール名]
   skipped   読まなかったフォルダの一覧
   unlisted  添付の節に書かれていないファイルの一覧

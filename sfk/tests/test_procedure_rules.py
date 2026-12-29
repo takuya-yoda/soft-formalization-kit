@@ -244,8 +244,97 @@ class 読めなかった文献(手順の文書):
         line = said(self.part, "題・著者・年が項目と合わない所と")
         self.assertRegex(line, r"は，「再現できなかった段」に書く$")
 
-    def test_PDF_の読み方は_書かない(self):
-        self.assertNotIn("pdf", self.body.lower())
+
+
+# 文献の PDF の見立て．道具は中身を読まないので，任意のバイトでよい
+PDF = b"%PDF-1.4 stand-in"
+
+
+def with_pdf(case, references="- Kou:2020ab", pdfs=("Kou:2020ab",)):
+    """文献の PDF を置いたリポジトリで，文献を引くモジュール「甲」に `verify` を打つ．リポジトリと，`literature` の組を返す"""
+    repo = cited(case, references=references)
+    for name in pdfs:
+        repo.write("refs/{}.pdf".format(name), PDF)
+    pair = prepare(case, repo, "甲")
+    case.assertEqual(pair["method"], "literature", pair)
+    return repo, pair
+
+
+class 文献の_PDF(手順の文書):
+    """手順の文書が，文献の PDF について言う 6 つ（読んでよい物，本文は PDF で読む，読む手段，取り出した文と画像を
+    書かない，文献のファイルに項目が無い文献，題・著者・年が合わない時）と，道具がする事が，食い違わない事"""
+
+    def setUp(self):
+        super().setUp()
+        self.part = how_literature(self.body)
+
+    def test_読んでよい物に_資料の区分に並んだ_PDF_を挙げ_それを読んだと書いた検証レポートは_記録できる(self):
+        allowed = self.body.split("\n## 読んでよい物\n", 1)[1].split("\n## ", 1)[0]
+        listed = [line for line in allowed.splitlines() if line.startswith("- ")][:6]
+        # 挙げる数は，文書が言う数と同じで，その 1 つが，検証の資料の区分の名前（`verify` が実際に書く見出し）を言う
+        self.assertIn("開いてよいのは，次の 6 つだけである", allowed)
+        repo, pair = with_pdf(self)
+        (heading,) = [line[3:] for line in repo.read(pair["material"]).splitlines() if line.startswith("## ") and "PDF" in line]
+        (line,) = [line for line in listed if "PDF" in line]
+        self.assertIn("「{}」".format(heading), line)
+        # 資料の区分に並んだ経路を，「読んだファイル」に書いた検証レポートは，記録できる
+        (path,) = re.findall(r"`(refs/[^`]+)`", groups(repo.read(pair["material"]))[-1])
+        opened = [pair["procedure"], pair["material"], pair["report"], path]
+        write_report(repo, pair, read="\n".join("- " + item for item in opened))
+        run = record(repo, "甲", "literature")
+        self.assertEqual((run.code, run.json["defects"], run.json["no_pdf"]), (0, [], []), run)
+
+    def test_本文は_PDF_で読み_書誌の実在は_今と同じく_Web_で引くと言う(self):
+        line = said(self.part, "「読んでよい文献の PDF」に PDF が在る文献は")
+        self.assertIn("本文を，その PDF で読む", line)
+        self.assertRegex(line, r"書誌が実在する事は，[^．]*Web で[^．]*引く")
+
+    def test_読む手段は_製品に任せ_命令を打ってよいと言い_読めなかった時に書く節を言う(self):
+        line = said(self.part, "PDF を読む手段は")
+        self.assertIn("問わない", line)
+        self.assertRegex(line, r"`pdftotext` などの命令を打ってよい")
+        self.assertRegex(line, r"読めなかった時は，[^．]*「留保」か「確かめられなかった事」に書く")
+        # Web の頁を命令で読まない事は，今のままである
+        self.assertIn("`curl` などの命令を打って読まない", said(self.body, "Web の頁は"))
+
+    def test_取り出した文と画像を_作業の置き場にも_リポジトリの中にも_書かないと言う(self):
+        line = said(self.body, "文献の PDF から取り出した文と画像を")
+        for word in ("作業の置き場にも", "リポジトリの中にも", "書かない"):
+            self.assertIn(word, line)
+        # 訳：作業の置き場の物は，検証レポートと共に，モジュールのフォルダに残る事が在る
+        self.assertRegex(line, r"作業の置き場の物は，[^．]*モジュールのフォルダに残る")
+
+    def test_項目が無い文献は_PDF_から読んだ書誌を確かめた事に_突き合わせていない事を留保に書くと言い_そう書いた検証レポートは_行になる(self):
+        line = said(self.part, "「文献の項目」に項目が無い文献は")
+        self.assertRegex(line, r"題・著者・年を，PDF から読んで，「確かめた事」に書")
+        self.assertRegex(line, r"項目と突き合わせていない事を，「留保」に書く")
+        # 文献のファイルに項目が無く，文献の PDF だけが在る文献：資料の「文献の項目」は「なし」で，PDF の経路は並ぶ
+        repo, pair = with_pdf(self, references="- memo-2024", pdfs=("memo-2024",))
+        text = repo.read(pair["material"])
+        self.assertRegex(text, r"(?m)^### memo-2024\n\nなし$")
+        self.assertIn("`refs/memo-2024.pdf`", groups(text)[-1])
+        reserved = "- memo-2024 は，書誌の項目が無く，題・著者・年を項目と突き合わせていない"
+        write_report(
+            repo,
+            pair,
+            read="- {}\n- refs/memo-2024.pdf".format(pair["material"]),
+            checked="- memo-2024 の題・著者・年を，PDF の 1 頁から読んだ",
+            reservations=reserved,
+        )
+        run = record(repo, "甲", "literature")
+        self.assertEqual((run.code, run.json["passed"], run.json["defects"]), (0, True, []), run)
+        self.assertEqual(run.json["reservations"], [reserved[2:]], run)
+        self.assertEqual(section(repo, "甲", "著者検証"), run.json["row"], run)
+
+    def test_PDF_の題と著者と年が_項目と合わない時は_再現できなかった段に書くと言い_そう書いた検証レポートは_行にならない(self):
+        line = said(self.part, "PDF の題・著者・年が，項目と合わない時も")
+        self.assertRegex(line, r"「再現できなかった段」に書く$")
+        repo, pair = with_pdf(self)
+        before = under_modules(repo)
+        write_report(repo, pair, failed="- Kou:2020ab の PDF の題が，項目の題と合わない")
+        run = record(repo, "甲", "literature")
+        self.assertEqual((run.code, [defect["code"] for defect in run.json["defects"]]), (1, ["step-unreproduced"]), run)
+        self.assertEqual(under_modules(repo), before, run)
 
 
 if __name__ == "__main__":

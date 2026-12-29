@@ -155,6 +155,10 @@ class 当てはまらない組(unittest.TestCase):
                     repo, ("甲", "良", "--method", "literature"), [("甲", "literature", "references-none")]
                 )
                 self.assertEqual(prepared(run), [("良", "literature")], run)
+                # 外した理由の文は，文献の節に書ける物の両方（`.bib` の key と，文献の PDF の名前）を言う
+                (why,) = [pair["why"] for pair in run.json["pairs"] if pair["excluded"]]
+                for word in (".bib の key", "文献の PDF の名前"):
+                    self.assertIn(word, why)
 
     def test_導出も文献も_なし_のモジュールは_既定の_literature_で外される(self):
         repo = Repo(self)

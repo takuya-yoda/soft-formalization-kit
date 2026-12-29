@@ -209,6 +209,47 @@ class 文献の項目(unittest.TestCase):
         self.assertNotIn("An invented book", text)
 
 
+# 文献の PDF の見立て．道具は中身を読まないので，任意のバイトでよい
+PDF = b"%PDF-1.4 stand-in"
+
+
+def pdf_lines(case, text):
+    """文献の PDF の区分の，箇条書きの行の一覧．区分は，資料の末尾（画像の区分の後ろ）に在る"""
+    last = groups(text)[-1]
+    case.assertIn("文献の PDF", last.splitlines()[0], text)
+    case.assertIn(READABLE, last)
+    return [line for line in last.splitlines() if line.startswith("- ")]
+
+
+class 文献の_PDF(unittest.TestCase):
+    def test_引いた文献の_PDF_の名前と経路が_根からの相対で_文献の節に書かれた順に入る(self):
+        # `Tei:1900aa` は書誌と PDF の両方，`memo-2024` は PDF だけ，`Kou:2020ab` は書誌だけ．`other` は引いていない
+        repo = cited(self, references="- `Tei:1900aa`\n- Kou:2020ab\n- memo-2024")
+        for name in ("memo-2024", "Tei:1900aa", "other"):
+            repo.write("refs/{}.pdf".format(name), PDF)
+        text = material(self, repo, "甲")
+        lines = pdf_lines(self, text)
+        self.assertEqual(len(lines), 2, lines)
+        for name, line in zip(("Tei:1900aa", "memo-2024"), lines):
+            self.assertIn("`{}`".format(name), line)
+            self.assertIn("`refs/{}.pdf`".format(name), line)
+        for mark in ("other", "Kou:2020ab.pdf", str(repo.root)):
+            self.assertNotIn(mark, text)
+
+    def test_設定の_refs_を変えると_新しい場所の経路が入る(self):
+        repo = cited(self)
+        repo.write("sfk.toml", 'bib = "refs.bib"\nrefs = "papers/pdf"\n')
+        repo.write("papers/pdf/Kou:2020ab.pdf", PDF)
+        repo.write("refs/Kou:2020ab.pdf", PDF)
+        (line,) = pdf_lines(self, material(self, repo, "甲"))
+        self.assertIn("`papers/pdf/Kou:2020ab.pdf`", line)
+
+    def test_文献の_PDF_が無い時は_区分に_なし_と書く(self):
+        text = material(self, cited(self), "甲")
+        self.assertEqual(pdf_lines(self, text), [])
+        self.assertRegex(groups(text)[-1], r"(?m)^なし$")
+
+
 # 画像の区分の但し書きの中の句
 READABLE = "読んでよい"
 
@@ -508,6 +549,24 @@ class 指紋が変わらない違い(unittest.TestCase):
         # 空行が在るか無いかは，区別する
         module(repo, "丙", **body("\n"))
         self.assertNotEqual(fingerprint(self, repo, "丙"), one)
+
+    def test_文献の_PDF_を置く_差し替える_設定の_refs_で場所を変える_消す(self):
+        # 丙は文献 `k` を引く．指紋は，`whole` の指紋の値（上の `指紋の作り方`）のままである
+        repo = whole(self)
+        before = fingerprint(self, repo, "丙")
+        self.assertEqual(before, "6e9e3158e83c1ad9")
+        repo.write("refs/k.pdf", PDF)
+        self.assertIn("`refs/k.pdf`", material(self, repo, "丙"))
+        self.assertEqual(fingerprint(self, repo, "丙"), before, "置いた")
+        repo.write("refs/k.pdf", PDF + b" replaced")
+        self.assertEqual(fingerprint(self, repo, "丙"), before, "差し替えた")
+        repo.write("sfk.toml", 'bib = "refs.bib"\nrefs = "papers"\n')
+        repo.write("papers/k.pdf", PDF)
+        self.assertIn("`papers/k.pdf`", material(self, repo, "丙"))
+        self.assertEqual(fingerprint(self, repo, "丙"), before, "場所を変えた")
+        for path in ("refs/k.pdf", "papers/k.pdf"):
+            repo.path(path).unlink()
+        self.assertEqual(fingerprint(self, repo, "丙"), before, "消した")
 
     def test_モジュールの根の置き場(self):
         first, second = whole(self), Repo(self)

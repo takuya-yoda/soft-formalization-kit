@@ -9,7 +9,7 @@
 （作業の置き場を，ここで直に歩かず，リンクかどうかも，ここでは確かめ直さない）．記録の部品は
 写すだけで，作業の置き場の側は，合格の後に，出力の部品（`output.discard`）が消す
 """
-from check import checker, confidence
+from check import bibliography, checker, confidence
 from core import modules, output
 from core.common import EXIT_ERRORS, TOOL, Result, Stop
 from core.config import load
@@ -52,6 +52,12 @@ python3 sfk verify が用意した作業の置き場から，検証する人工�
 出力先の外の物かも知れない）．
 不合格の時と，道具が動かなかった時は，モジュールの根の下に何も書かない．検証レポートは，作業の置き場に残る．
 不合格の時は，欠けの項目を，検証レポートの文のまま並べる．留保は，合否に関わらず並べる
+
+literature（文献との一致確認）の時に，モジュールが引く文献のうち，文献の PDF（設定の refs のフォルダの直下の
+<名前>.pdf．既定は refs/<名前>.pdf）が無い物が在れば，合格でも不合格でも，出力の末尾に，その名前と，
+PDF を置く経路を並べる．本文を読めなかった文献は，そこに PDF を置いて，verify から打ち直すと，検証する
+人工知能が，本文を PDF で読める．名前に / か \\ が在る文献は，文献の PDF を持てないので，並べない．
+他の方法の時と，全ての文献に文献の PDF が在る時は，何も足さない．終了コードは変えない
 
 モジュールのフォルダの verification が，リンクの時は，何も書かず，何も消さずに，終了コード 2 で止まる
 （リンクの先は，モジュールのフォルダの下ではないので，道具は，そこに書かず，そこの物を消さない）．
@@ -102,6 +108,8 @@ uninstall が消す．check と graph は消さない
                 同じ名前で置き直した検証レポートと，同じ名前で置き直したフォルダは，含まない．
                 消せずに残った物も，含まない．消していない時は，空の一覧
   moved         検証レポートと同じ名前のフォルダに移した物の，移した先の経路の一覧．無い時は，空の一覧
+  no_pdf        literature の時に，モジュールが引く文献のうち，文献の PDF が無い物の名前の一覧．文献の節に
+                書かれた順．他の方法の時と，全ての文献に文献の PDF が在る時は，空の一覧
   unknown       名指したモジュールが無くて止まった時にだけ在る．無かった名前の一覧
   problem       検証レポートを読めずに止まった時（終了コード 2）にだけ在る．理由の符号
 
@@ -156,9 +164,11 @@ def run(args):
     except Stop as stop:
         # 書式の誤り．どのファイルを直すかを，理由に添える
         raise Stop("{}（検証レポート：{}）".format(stop.reason, modules.relative(file, cfg.root)), data=stop.data)
+    # 文献の PDF を置く案内は，合格でも不合格でも出す
+    no_pdf = _no_pdf(cfg, by_name[name], code)
     # 3. 合格の時だけ，記録する
     if not verdict.passed:
-        return _failed(cfg, name, code, file, verdict)
+        return _failed(cfg, name, code, file, verdict, no_pdf)
     others = _others(cfg, name, code, listed) if code in vreport.KEEPS_WORK else []
     done = recorder.record(cfg, by_name[name], code, verdict, content, others)
     # 4. 記録した組の作業の置き場を消す．消せなくても，記録は済んでいるので，止めない
@@ -166,8 +176,8 @@ def run(args):
     try:
         output.discard(cfg, name, code)
     except Stop as stop:
-        return _passed(name, code, done, verdict, left=stop.reason)
-    return _passed(name, code, done, verdict)
+        return _passed(name, code, done, verdict, no_pdf, left=stop.reason)
+    return _passed(name, code, done, verdict, no_pdf)
 
 
 # ここから下は，このファイルの中だけで使う
@@ -184,14 +194,38 @@ def _readable(cfg, name, code, made):
         material=folder + "/" + material.FILE,
         procedure=modules.relative(TOOL / vreport.PROCEDURE, cfg.root),
         images=list(made.images),
+        pdfs=list(made.pdfs),
         workspace=folder,
     )
 
 
-def _passed(name, code, done, verdict, left=None):
+def _no_pdf(cfg, module, code):
+    """文献の PDF を置く案内に並べる物：（文献の名前，文献の PDF を置く経路）の並び．文献の節に書かれた順
+
+    文献との一致確認（`literature`）の時に，対象のモジュール `module` が引く文献のうち，文献の PDF が無い物である．
+    他の方法の時と，全ての文献に文献の PDF が在る時は，空．名前から文献の PDF を引く所と，置く経路は，
+    文献の部品（`bibliography.py`）に在る．文献の PDF を持てない名前（置く経路が無い物）は，並べない
+    """
+    if code != vreport.LITERATURE:
+        return []
+    lacking = [reference.cite for reference in module.references if reference.file is None]
+    places = [(cite, bibliography.pdf_place(cfg, cite)) for cite in lacking]
+    return [(cite, place) for cite, place in places if place is not None]
+
+
+# 文献の PDF を置く案内の文．下に，名前と，置く経路を並べる
+_NO_PDF = "本文を読めなかった文献が在る時は，PDF を次の経路に置いて，検証し直してください"
+
+
+def _guide(no_pdf):
+    """文献の PDF を置く案内の行．並べる物が無ければ，何も出さない"""
+    return [_NO_PDF] + ["  {}：{}".format(cite, place) for cite, place in no_pdf] if no_pdf else []
+
+
+def _passed(name, code, done, verdict, no_pdf, left=None):
     """合格して記録した時の結果．`done` は，記録の部品が書いた物（`recorder.py` の `Recorded`）．
-    `left` は，作業の置き場を消せなかった時の，その理由"""
-    data = _data(name, code, verdict, done.row, done.report)
+    `no_pdf` は，文献の PDF を置く案内に並べる物（`_no_pdf`）．`left` は，作業の置き場を消せなかった時の，その理由"""
+    data = _data(name, code, verdict, done.row, done.report, no_pdf)
     data.update(replaced=done.replaced, removed=done.removed, moved=done.moved)
     lines = ["合格：{}（{}）．著者検証の節に，検証の行を書きました".format(name, code), "  " + done.row]
     lines += _reserved(verdict) + ["検証レポート：{}".format(done.report)]
@@ -206,19 +240,20 @@ def _passed(name, code, done, verdict, left=None):
         lines += ["  " + path for path in done.leftover]
     if left is not None:
         lines += ["作業の置き場は，消せずに残っています（記録は済んでいます）：{}".format(left)]
-    return Result(text="\n".join(lines), data=data)
+    return Result(text="\n".join(lines + _guide(no_pdf)), data=data)
 
 
-def _failed(cfg, name, code, file, verdict):
-    """不合格の時の結果．何も書いていない．検証レポートは，作業の置き場（`file`）に残っている"""
+def _failed(cfg, name, code, file, verdict, no_pdf):
+    """不合格の時の結果．何も書いていない．検証レポートは，作業の置き場（`file`）に残っている．
+    `no_pdf` は，文献の PDF を置く案内に並べる物（`_no_pdf`）"""
     shown = modules.relative(file, cfg.root)
-    data = _data(name, code, verdict, None, shown)
+    data = _data(name, code, verdict, None, shown, no_pdf)
     data.update(replaced=[], removed=[], moved=[])
     lines = ["不合格：{}（{}）．モジュールのフォルダには，何も書いていません".format(name, code)]
     for defect in verdict.defects:
         lines += _listed(defect.title, defect.items)
     lines += _reserved(verdict) + ["検証レポート：{}".format(shown)]
-    return Result(text="\n".join(lines), data=data, code=EXIT_ERRORS)
+    return Result(text="\n".join(lines + _guide(no_pdf)), data=data, code=EXIT_ERRORS)
 
 
 def _reserved(verdict):
@@ -235,8 +270,9 @@ def _listed(title, items):
     return lines
 
 
-def _data(name, code, verdict, row, report):
-    """`--json` に足す欄．`verdict` は，検証レポートを読んだ結果（`vreport.py` の `Verdict`）"""
+def _data(name, code, verdict, row, report, no_pdf):
+    """`--json` に足す欄．`verdict` は，検証レポートを読んだ結果（`vreport.py` の `Verdict`），
+    `no_pdf` は，文献の PDF を置く案内に並べる物（`_no_pdf`）"""
     defects = [{"code": d.code, "section": d.section, "items": list(d.items)} for d in verdict.defects]
     return {
         "module": name,
@@ -246,6 +282,7 @@ def _data(name, code, verdict, row, report):
         "reservations": list(verdict.reservations),
         "row": row,
         "report": report,
+        "no_pdf": [cite for cite, _place in no_pdf],
     }
 
 

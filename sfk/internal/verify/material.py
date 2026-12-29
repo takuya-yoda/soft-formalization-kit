@@ -13,6 +13,7 @@
     made.text          検証の資料の文字列（`.md`）
     made.fingerprint   検証の資料の指紋（16 進 16 桁）
     made.images        資料に載せた画像の経路の一覧（リポジトリの根からの相対．資料に出る順）
+    made.pdfs          資料に載せた文献の PDF の経路の一覧（リポジトリの根からの相対．資料に出る順）
 
     material.fingerprint(checked.modules, "甲", cfg.root)   指紋だけ．`made.fingerprint` と同じ値
 
@@ -34,7 +35,7 @@
 
 資料は，区分（見出し 2）に分かれる．区分の見出しの下に，その区分の物の使い方を言う但し書きを 1 行置く．
 検証する人工知能は，このファイルだけを見て確かめるので，但し書きは，読めば使い方が分かる文にする．
-区分に物が無い時は「なし」と書く．区分は，下の `GROUPS` と `IMAGES_HEADING` で，この順に出る
+区分に物が無い時は「なし」と書く．区分は，下の `GROUPS`，`IMAGES_HEADING`，`PDFS_HEADING` で，この順に出る
 
 1. 対象のモジュール：属性・要約・前提・導出・主張・文献の節（下の `TARGET`．この順）．書かれた通りに写す．
    節が無い時は「なし」
@@ -50,6 +51,10 @@
    SHA-256 を添える．同じモジュールの文の，同じ経路は，別の節に貼られていても，1 度だけ並べる．
    リポジトリの外を指す経路（`https:` などで始まる物，`/` で始まる物，根の外へ出る物）と，
    ファイルの無い経路は，載せない．囲まれたコードと，文中のコードの中の記法は，読まない
+7. 読んでよい文献の PDF：対象の文献の節が引く名前のうち，文献の PDF（設定の `refs` のフォルダの直下の
+   `<名前>.pdf`）が在る物の，名前と経路．経路は，リポジトリの根からの相対．文献の節に書かれた順．
+   名前から文献の PDF を引くのは，文献の部品（`bibliography.py`）で，ここは，その結果（`Reference.file`）を
+   並べるだけである．**指紋には入れない**（下の「この作り方から決まる事」）
 
 同じ上流のモジュールに，直接の参照と，他を経た参照の両方が在る時は，3 にだけ入る．参照先の無い参照と，
 自分自身への参照は，飛ばす．参照が循環していても，各々のモジュールは 1 度だけ入り，対象のモジュール自身は
@@ -63,15 +68,18 @@
 - 上流のモジュールの，主張の他の全て（前提・導出・検証・添付・文献の節，書式に無い節）
 - 文献の節が引いていない key の項目と，`.bib` の，項目の外の文
 - 画像の中身そのもの（経路と，中身の SHA-256 を載せる．検証する人工知能は，経路からファイルを読む）
+- 文献の PDF の中身（経路だけを載せる．道具は，文献の PDF の中身を読まない）．文献の節が引いていない
+  文献の PDF は，経路も載せない
 
-資料に書く経路は，6 の経路だけで，全てリポジトリの根からの相対である．1〜5 は，書かれた文を写した物で，
+資料に書く経路は，6 と 7 の経路だけで，全てリポジトリの根からの相対である．1〜5 は，書かれた文を写した物で，
 道具は，そこに経路を足さない
 
-資料に何を入れるかは，下の `_parts`（1〜5）と `_images`（6）で決まる．資料の文字列も，指紋も，
+資料に何を入れるかは，下の `_parts`（1〜5）と `_images`（6）と `_pdfs`（7）で決まる．資料の文字列も，指紋も，
 `_read` が 1 度だけ読んだ物（`_parts` が返す「部分」の並びと，`_images` が返す，部分ごとの画像）から作る．
 画像のファイルを，文字列の為と指紋の為に別々に読まないので，1 度の `build` が返す文字列と指紋は，同じ時点の
 同じ中身を表す．指紋に入る物は，全て資料の文字列にも出る（画像の中身は，SHA-256 として）．資料のファイルが
-同じなら指紋も同じで，指紋が変われば資料のファイルも変わる
+同じなら指紋も同じで，指紋が変われば資料のファイルも変わる．逆は成り立たない：7（読んでよい文献の PDF）は，
+資料の文字列には出るが，指紋には入らない
 
 指紋
 
@@ -157,6 +165,10 @@
   の中身．画像のファイルの，更新の時刻．画像の，リポジトリの根からの経路（モジュールのフォルダごと動かした時）
 - 変わらない：資料の見出し・但し書き・冒頭の文の文言（下の `Group` の `heading` と `note`，`IMAGES_NOTE`，
   `_LEAD`）．指紋に入るのは符号（`code`）で，文言は，読む人工知能に伝わる様に，後から直してよい
+- 変わらない：文献の PDF（置く，消す，差し替える，設定の `refs` を変える）．文献の PDF は，リポジトリと共に
+  配られない事が在る（他者の著作である）．指紋に入れると，文献の PDF を持たない人の手元で，置かれた
+  検証レポートが「検証の後に，検証の資料が変わった」と知らされ，文献の PDF を置いただけで，その文献を引く
+  全てのモジュールの検証レポートが古くなる
 - 変わらない：方法の符号，日付，設定
 
 正規化形式 C は，Unicode の版が上がっても，既に在る文字については結果が変わらない．
@@ -227,7 +239,15 @@ IMAGES_NOTE = (
     "（画像が差し替えられた事を，道具が見つける為に書いてある．確かめなくてよい）"
 )
 
-Material = namedtuple("Material", "module text fingerprint images")
+# 文献の PDF の一覧の見出しと但し書き．資料の末尾に出る．指紋には，文言も，並べた物も入らない
+PDFS_HEADING = "読んでよい文献の PDF"
+PDFS_NOTE = (
+    "対象のモジュールの文献の節が引く文献のうち，本文の PDF が手元に在る物である．読んでよい．"
+    "行は，文献の節に書かれた名前と，その文献の PDF の経路である．経路は，リポジトリの根からの相対である．"
+    "ここに無い文献は，本文の PDF が手元に無い"
+)
+
+Material = namedtuple("Material", "module text fingerprint images pdfs")
 
 # 部分の並びを繋ぐ文字列（指紋を作る時）
 _BETWEEN = "\n\n\n"
@@ -251,7 +271,9 @@ def build(checked, name):
     for image in listed:
         if image.path not in paths:
             paths.append(image.path)
-    return Material(name, _text(name, _tidied(written), listed), _fingerprint(_whole(written, images)), paths)
+    pdfs = _pdfs(checked.modules, name)
+    text = _text(name, _tidied(written), listed, pdfs)
+    return Material(name, text, _fingerprint(_whole(written, images)), paths, [path for _cite, path in pdfs])
 
 
 def fingerprint(all_modules, name, root):
@@ -347,6 +369,16 @@ def _images(parts, root):
     return found
 
 
+def _pdfs(all_modules, name):
+    """モジュール `name` の文献の節が引く名前のうち，文献の PDF が在る物：（名前，根からの相対の経路）の並び
+
+    文献の節に書かれた順．名前から文献の PDF を引くのは，文献の部品である（`bibliography.py`．検査が
+    `module.references` を埋める）．ここでは探し直さず，ファイルも開かない．指紋には入れない
+    """
+    (module,) = [module for module in all_modules if module.name == name]
+    return [(reference.cite, reference.file) for reference in module.references if reference.file is not None]
+
+
 def _digest(file, path):
     """画像のファイルの中身の SHA-256（16 進の小文字 64 桁）．中身は，整えずに，バイトのまま使う"""
     digest = hashlib.sha256()
@@ -384,8 +416,8 @@ def _fingerprint(parts):
     return hashlib.sha256(joined.encode("utf-8")).hexdigest()[:16]
 
 
-def _text(name, parts, images):
-    """整えた部分の並びと，画像の一覧から，検証の資料の文字列を作る．区分が見出し 2，題が見出し 3 になる"""
+def _text(name, parts, images, pdfs):
+    """整えた部分の並びと，画像の一覧と，文献の PDF の一覧から，検証の資料の文字列を作る．区分が見出し 2，題が見出し 3 になる"""
     lines = ["# 検証の資料：{}".format(name), "", _LEAD.format(name), ""]
     for group in GROUPS:
         lines += ["## {}".format(group.heading), "", group.note, ""]
@@ -399,6 +431,10 @@ def _text(name, parts, images):
     for image in images:
         lines.append(_IMAGE_LINE.format(image.path, image.owner, image.written, image.digest))
     lines += [""] if images else [NONE, ""]
+    lines += ["## {}".format(PDFS_HEADING), "", PDFS_NOTE, ""]
+    for cite, path in pdfs:
+        lines.append(_PDF_LINE.format(cite, path))
+    lines += [""] if pdfs else [NONE, ""]
     return "\n".join(lines)
 
 
@@ -411,6 +447,9 @@ def _fenced(body):
 
 # 画像の一覧の 1 行．文言は，指紋に入らない
 _IMAGE_LINE = "- `{}`（`{}` の文の中では `{}`．中身の SHA-256 は `{}`）"
+
+# 文献の PDF の一覧の 1 行（名前，経路）．文言は，指紋に入らない
+_PDF_LINE = "- `{}`：`{}`"
 
 # 資料の冒頭の文．指紋に入らない
 _LEAD = (

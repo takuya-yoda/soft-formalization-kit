@@ -392,8 +392,10 @@ REFERENCE_DUPLICATE = _code(
 BIB_NOT_CONFIGURED = _code(
     ERROR,
     "bib-not-configured",
-    "文献を引いていますが（{keys}），設定に `bib` が有りません．sfk.toml に `bib = \"文献の .bib の経路\"` を"
-    "書いてください（経路は，リポジトリの根からの相対）．文献を引かないなら，節「文献」を「なし」にします",
+    "文献を引いていますが（{keys}），設定に `bib` が無く，文献の PDF のフォルダ（`{refs}`）にも，その名前の PDF が"
+    "有りません．sfk.toml に `bib = \"文献の .bib の経路\"` を書くか（経路は，リポジトリの根からの相対），"
+    "そのフォルダの直下に，文献の PDF を `<名前>.pdf` の名前で置いてください（名前に `/` か `\\` が在る時は，"
+    "PDF を探しません）．文献を引かないなら，節「文献」を「なし」にします",
 )
 BIB_NOT_UTF8 = _code(
     ERROR,
@@ -403,7 +405,9 @@ BIB_NOT_UTF8 = _code(
 REFERENCE_UNKNOWN = _code(
     ERROR,
     "reference-unknown",
-    "文献 `{key}` が，文献の .bib（`{bib}`）に有りません．key を直すか，.bib にその文献を足してください",
+    "文献 `{key}` が，文献の .bib（`{bib}`）にも，文献の PDF のフォルダ（`{refs}`）にも有りません．"
+    "key を直すか，.bib にその文献を足すか，そのフォルダの直下に，文献の PDF を `<名前>.pdf` の名前で"
+    "置いてください（名前に `/` か `\\` が在る時は，PDF を探しません）",
 )
 REFERENCE_NO_LINK = _code(
     INFO,

@@ -26,7 +26,7 @@ Kapitza 振り子とは，下図のような支点が鉛直方向に振動する
 
 ## 著者検証
 - Yoda, 文献との一致確認, 2026-12-27, @4e5238d4
-- Claude Fable 5.2, 文献との一致確認（レポート `verification/2026-12-27_literature.md`）, 2026-12-27, @4e5238d4
+- Claude Opus 5.6, 文献との一致確認（レポート `verification/2026-12-29_literature.md`）, 2026-12-29, @4e5238d4
 
 ## 第三者検証
 未検証
@@ -35,5 +35,5 @@ Kapitza 振り子とは，下図のような支点が鉛直方向に振動する
 - 振り子の図 `pendulum.png`
 
 ## 文献
-- floquet-magnus-2026
+- mechanics-1976
 - dynamical-stability-1965

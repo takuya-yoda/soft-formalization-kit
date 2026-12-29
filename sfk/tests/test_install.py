@@ -10,7 +10,7 @@ import os
 import unittest
 from pathlib import Path
 
-from support import GUIDES, VERSION, Repo, build_manifest, distribution, run_cli
+from support import GUIDES, VERSION, Repo, build_manifest, distribution, run_cli, set_version
 
 MANIFEST = "sfk/manifest.json"
 
@@ -302,6 +302,10 @@ def modules_and_settings(repo):
     return found
 
 
+# 文献の PDF のフォルダ（`refs/`）も持つ例題．文献の PDF は，見立ての物（道具は，中身を読まない）
+EXAMPLE_WITH_REFS = dict(EXAMPLE, **{"refs/README.md": "# 文献の PDF の置き場\n", "refs/key.pdf": b"%PDF-"})
+
+
 def with_example(case, example=None):
     """例題を持つ配布元（窓口のリポジトリを clone した物の代わり）"""
     source = distribution(case)
@@ -334,6 +338,13 @@ class 例題も置く導入(unittest.TestCase):
         self.assertEqual(run.code, 0, run)
         self.assertEqual(run.json["example"], [], run)
         self.assertEqual([path for path in target.files() if path in EXAMPLE], [])
+
+    def test_付けなければ_refs_は置かない(self):
+        source = with_example(self, EXAMPLE_WITH_REFS)
+        target = Repo(self, tool=False)
+        run = source.run("install", target.root, "--json")
+        self.assertEqual(run.code, 0, run)
+        self.assertFalse(target.path("refs").exists())
 
     def test_利用者のリポジトリに在る物は_変えない(self):
         source = with_example(self)
@@ -388,6 +399,17 @@ class 例題も置く導入(unittest.TestCase):
         self.assertEqual(run.code, 0, run)
         self.assertEqual(run.json["example"], ["modules/甲/甲.md"], run)
 
+    def test_配布元の_refs_のフォルダの中のファイルも置く(self):
+        source = with_example(self, EXAMPLE_WITH_REFS)
+        target = Repo(self, tool=False)
+        run = source.run("install", "--example", target.root, "--json")
+        self.assertEqual(run.code, 0, run)
+        self.assertEqual(run.json["example"], sorted(EXAMPLE_WITH_REFS), run)
+        self.assertEqual(target.hashes("refs"), source.hashes("refs"))
+        # 人向けには，置いた所として `refs/` を言う
+        human = source.run("install", "--example", Repo(self, tool=False).root)
+        self.assertIn("refs/，", human.stdout, human)
+
     def test_Python_のキャッシュは置かない(self):
         source = with_example(self)
         source.write("modules/甲/__pycache__/plot.cpython-39.pyc", b"\x00")
@@ -404,6 +426,25 @@ class 例題も置く導入(unittest.TestCase):
         run = target.run("uninstall", "--apply", "--json")
         self.assertEqual(run.code, 0, run)
         self.assertEqual(target.files(), sorted(EXAMPLE))
+
+    def test_更新と削除は_refs_と_その中の物を変えない(self):
+        source = with_example(self, EXAMPLE_WITH_REFS)
+        target = Repo(self, tool=False)
+        self.assertEqual(source.run("install", "--example", target.root).code, 0)
+        target.write("refs/利用者が置いた文献.pdf", b"%PDF-1.7 \x00\xff")
+        target.write("refs/下のフォルダ/覚え書き.txt", "利用者の物\n")
+        before = target.hashes("refs")
+        self.assertEqual(len(before), 4)
+        # 更新：新しい版に見立てた配布元から
+        set_version(source, "99.0.0")
+        build_manifest(source)
+        run = source.run("update", target.root, "--json")
+        self.assertEqual(run.code, 0, run)
+        self.assertEqual(target.hashes("refs"), before, run)
+        # 削除
+        run = target.run("uninstall", "--apply", "--json")
+        self.assertEqual(run.code, 0, run)
+        self.assertEqual(target.hashes("refs"), before, run)
 
 
 class 例題も置く導入が止まる時(unittest.TestCase):
@@ -444,6 +485,15 @@ class 例題も置く導入が止まる時(unittest.TestCase):
             target.write(path, "利用者の物\n")
         run = self.stopped_install(source, target)
         self.assertEqual(run.json["existing"], ["modules", "refs.bib", "sfk.toml"], run)
+
+    def test_導入先に_refs_が既に在る(self):
+        source = with_example(self, EXAMPLE_WITH_REFS)
+        for path in ("refs/利用者の文献.pdf", "refs"):  # フォルダが在る，同じ名前のファイルが在る
+            with self.subTest(path=path):
+                target = Repo(self, tool=False)
+                target.write(path, b"%PDF-")
+                run = self.stopped_install(source, target)
+                self.assertEqual(run.json["existing"], ["refs"], run)
 
     def test_途中の経路が_フォルダでない(self):
         example = {"notes/モジュール/甲/甲.md": "# 甲\n", "sfk.toml": 'modules = "notes/モジュール"\n'}

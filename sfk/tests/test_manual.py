@@ -51,6 +51,8 @@ from test_repair import ENTRY, INSTALL, REMOVED
 # マニュアルの経路 `MANUAL`（リポジトリの根からの相対．導入で置かれる）は，`test_documents.py` に在る（上で引いた）
 # 窓口にだけ在る物
 LICENSE = HOME / "LICENSE"
+# 文献の PDF の置き場の，使い方の説明（例題と共に導入すると，置かれる）
+REFS_README = "refs/README.md"
 
 # マニュアルの節（見出し 2）．この順で在る
 SECTIONS = [
@@ -141,7 +143,7 @@ def one(case, items, word):
 
 
 # 依頼文の種類を見分ける語（その種類の依頼文だけが持つ文字）：配布元の `install` を打たせる（導入の 3 つと，修理），
-# 道具を消させる（修理だけ），モジュールの根と文献の一覧を移させる（移動だけ），道具を削除させる（削除だけ）
+# 道具を消させる（修理だけ），モジュールの根と文献の一覧と文献の PDF の置き場を移させる（移動だけ），道具を削除させる（削除だけ）
 PLACES_TOOL = "install"
 REMOVES_TOOL = "rm -rf"
 MOVES = "移動し"
@@ -184,13 +186,14 @@ def moves(request):
 
 
 def write_moved_settings(case, repo, request):
-    """移動の依頼文が名指す設定の項目 2 つ（`modules` と `bib`）に，移す先を書いた `sfk.toml` を，`repo` に置く
+    """移動の依頼文が名指す設定の項目 3 つ（`modules`，`bib`，`refs`）に，移す先を書いた `sfk.toml` を，`repo` に置く
     （在る物は，置き換える）．項目は，移す物と同じ順に名指してある．項目 → 移す先 を返す"""
     pairs = moves(request)
-    items = re.search(r"`sfk\.toml` の `(\w+)` と `(\w+)`", request)
-    case.assertEqual((len(pairs), bool(items)), (2, True), request)
-    places = dict(zip(items.groups(), [new.rstrip("/") for _old, new in pairs]))
-    case.assertEqual(sorted(places), ["bib", "modules"], request)
+    named = re.search(r"`sfk\.toml` の ((?:`\w+`，?)+) を", request)
+    items = re.findall(r"`(\w+)`", named.group(1)) if named else []
+    case.assertEqual((len(pairs), len(items)), (3, 3), request)
+    places = dict(zip(items, [new.rstrip("/") for _old, new in pairs]))
+    case.assertEqual(sorted(places), ["bib", "modules", "refs"], request)
     repo.write("sfk.toml", "".join('{} = "{}"\n'.format(item, place) for item, place in sorted(places.items())))
     return places
 
@@ -246,6 +249,10 @@ class Walk:
     def _publish(self, source, message):
         """配布元 `source`（道具，目録，案内ファイル）に，窓口の他の物を足して，`origin` に commit する"""
         shutil.copytree(str(HOME / "modules"), str(source.root / "modules"))
+        # 文献の PDF の置き場は，説明の 1 枚だけを写す（手元に置いた文献の PDF は，窓口に無いので，写さない）
+        if (HOME / REFS_README).is_file():
+            (source.root / REFS_README).parent.mkdir()
+            shutil.copy(str(HOME / REFS_README), str(source.root / REFS_README))
         for file in sorted(HOME.iterdir()):
             if file.is_file() and not file.name.startswith("."):
                 shutil.copy(str(file), str(source.root / file.name))
@@ -304,8 +311,8 @@ class Walk:
         return [self.run(block, cwd) for block in fenced(body, "sh")]
 
     def example(self):
-        """配布元の例題（モジュールの根の中，文献のファイル，設定）の，根からの相対の経路 → 中身の SHA-256"""
-        files = [file for file in (self.origin / "modules").rglob("*") if file.is_file()]
+        """配布元の例題（モジュールの根の中，文献のファイル，文献の PDF の置き場の中，設定）の，根からの相対の経路 → 中身の SHA-256"""
+        files = [file for folder in ("modules", "refs") for file in (self.origin / folder).rglob("*") if file.is_file()]
         files += [self.origin / "refs.bib", self.origin / "sfk.toml"]
         return {file.relative_to(self.origin).as_posix(): hashlib.sha256(file.read_bytes()).hexdigest() for file in files}
 
@@ -372,8 +379,12 @@ class 書いてある命令(unittest.TestCase):
         self.assertIs(config.json["exists"], True, config)
         self.assertEqual(target.hashes("modules"), modules)
         settings = target.hashes()["sfk.toml"]
+        # 文献の PDF の置き場に，利用者が，文献の PDF（見立ての物）を置く
+        target.write("refs/手元の文献.pdf", b"%PDF-1.4 \x00\xff")
+        papers = target.hashes("refs")
+        self.assertEqual(sorted(papers), [REFS_README, "refs/手元の文献.pdf"])
 
-        # 更新と削除：新しい版になり，消した後に残るのは，モジュールと設定だけ
+        # 更新と削除：新しい版になり，消した後に残るのは，モジュールと設定と，文献のファイルと，文献の PDF の置き場だけ
         walk.publish_newer()
         blocks = fenced(body["更新と削除"], "sh")
         self.assertEqual(len(blocks), 2, "更新の塊と，削除の塊")
@@ -382,11 +393,13 @@ class 書いてある命令(unittest.TestCase):
         self.assertEqual((version.code, version.stdout), (0, NEWER + "\n"), version)
         self.assertEqual(walk.leftovers(), [])
         self.assertEqual((target.hashes("modules"), target.hashes()["sfk.toml"]), (modules, settings))
+        self.assertEqual(target.hashes("refs"), papers)
         walk.run(blocks[1], target.root)
         left = {path: digest for path, digest in target.hashes().items() if not path.startswith(".git/")}
         expected = dict(modules, **before)
         expected["sfk.toml"] = settings
         expected["refs.bib"] = example["refs.bib"]
+        expected.update(papers)
         self.assertEqual(left, expected)
 
     def test_設定を写す命令は_既に在る設定を失わない(self):
@@ -738,18 +751,22 @@ class 依頼文(unittest.TestCase):
         self.assertIn("（行や `sfk.toml` が無ければ，足す）", request)
         self.assertNotIn("直してください", request)
         moved = dict(moves(request))
-        self.assertEqual(sorted(moved), ["modules/", "refs.bib"], request)
-        # 道具の実際：`sfk.toml` が無いリポジトリで，依頼文の移す先に，モジュールと文献の一覧が在る
+        self.assertEqual(sorted(moved), ["modules/", "refs.bib", "refs/"], request)
+        # 道具の実際：`sfk.toml` が無いリポジトリで，依頼文の移す先に，モジュールと文献の一覧と文献の PDF が在る．
+        # モジュールは，文献の PDF だけの文献（文献の一覧に key が無い）を引く
         repo = Repo(self)
         self.assertIs(repo.run("config", "--json").json["exists"], False)
-        module(repo, "甲", root=moved["modules/"].rstrip("/"))
+        module(repo, "甲", root=moved["modules/"].rstrip("/"), references="- 手元の文献")
         repo.write(moved["refs.bib"], "")
+        repo.write(moved["refs/"] + "手元の文献.pdf", b"%PDF-1.4 \x00\xff")
         self.assertEqual(repo.run("check", "--json").code, 2)
-        # `sfk.toml` を足して，2 つの行を書くと，移した先が読まれる（例題の設定が在る所から移す時は，`test_readme.py` が見る）
-        write_moved_settings(self, repo, request)
+        # `sfk.toml` を足して，3 つの行を書くと，移した先が読まれる（例題の設定が在る所から移す時は，`test_readme.py` が見る）
+        places = write_moved_settings(self, repo, request)
         run = repo.run("check", "--json")
         self.assertEqual(run.code, 0, run)
         self.assertEqual((run.json["counts"]["modules"], run.json["counts"]["errors"]), (1, 0), run)
+        (read,) = run.json["modules"][0]["references"]
+        self.assertEqual(read["file"], places["refs"] + "/手元の文献.pdf", run)
 
 
 class 修理の節(unittest.TestCase):

@@ -14,6 +14,7 @@
     cfg.format          書式の版（整数）
     cfg.modules         モジュールの根（絶対の経路．在るかどうかは，ここでは確かめない）
     cfg.bib             文献の .bib（絶対の経路．在る事は確かめ済み．設定に無ければ None）
+    cfg.refs            文献の PDF のフォルダ（絶対の経路．在るかどうかは，ここでは確かめない．無くてもよい）
     cfg.out             出力先（絶対の経路．在るかどうかは，ここでは確かめない）
     cfg.title           依存図の頁の題（ブラウザのタブに出る）
     cfg.attributes      属性の一覧．並び順が図の段の順．各々が .name .color .dark .prefix
@@ -26,7 +27,7 @@
     cfg.as_dict()       `sfk.toml` と同じ形の辞書（`config` の表示の元）
 
 - `.dark`（暗い表示の色）と `.prefix`（フォルダ名の接頭辞）は任意の項目で，書かれていなければ None
-- 経路（`modules` `bib` `out`）は，リポジトリの根からの相対で読む
+- 経路（`modules` `bib` `refs` `out`）は，リポジトリの根からの相対で読む
 - 一覧（`[[attribute]]` `[[level]]` `[[method]]`）と `[not_applicable]` は，書いた時に既定を
   丸ごと置き換える．`[macros]` だけは既定に足し，同じ名前は上書きする
 - `[verify]` は，書いた符号の語だけを替え，書かれていない符号は既定の語のままにする．符号は
@@ -37,6 +38,8 @@
 - 文字列の項目は，空（空白だけを含む）にできない．空でよいのは，マクロの中身だけである
 - モジュールの根は，道具のフォルダ（`sfk/`）と重ねられない（同じ，その中，それを含む，のどれも誤り）．
   道具は `sfk/` に書き，モジュールの根の下には書かないので，重なると，この 2 つが両立しない
+- 文献の PDF のフォルダ（`refs`）は，無くてもよい（文献の PDF が 1 つも無いのと同じ）．誤りにするのは，
+  ファイルを指す，リポジトリの根の外を指す，`sfk/` と重なる，モジュールの根と重なる，の 4 つである
 - 設定を読むだけで，何も書かない
 
 TOML は，標準ライブラリに `tomllib` が在れば（`python3` 3.11 以上）それで読み，無ければ
@@ -61,6 +64,7 @@ DEFAULT_OUT = "sfk/out"
 DEFAULTS = {
     "format": FORMAT,
     "modules": "modules",
+    "refs": "refs",
     "out": DEFAULT_OUT,
     "title": "依存図",
     # 属性と色．「先行結果」は「結果」と同じ色相で，彩度を落として目立たなくした色なので，「結果」の次に並べる．
@@ -111,7 +115,7 @@ DEFAULTS = {
 }
 
 # 根に書ける項目と，その型
-SCALARS = {"format": int, "modules": str, "bib": str, "out": str, "title": str}
+SCALARS = {"format": int, "modules": str, "bib": str, "refs": str, "out": str, "title": str}
 # 表に書ける項目：（要る項目，任意の項目）．値は全て文字列
 TABLES = {
     "attribute": (("name", "color"), ("dark", "prefix")),
@@ -138,6 +142,7 @@ class Config:
         self.format = data["format"]
         self.modules = root / data["modules"]
         self.bib = root / data["bib"] if "bib" in data else None
+        self.refs = root / data["refs"]
         self.out = root / data["out"]
         self.title = data["title"]
         self.attributes = [
@@ -348,6 +353,37 @@ def _checked(root, written):
             "ファイルが有りません：{}．経路は，リポジトリの根（sfk/ の 1 つ上）からの相対で書きます".format(
                 data["bib"]
             ),
+        )
+    # 文献の PDF のフォルダは，利用者の物である．無くてもよいが，リポジトリの中の，道具の物ともモジュールとも
+    # 重ならないフォルダでなければならない
+    refs = root / data["refs"]
+    if refs.exists() and not refs.is_dir():
+        _stop(
+            "refs",
+            "`refs`",
+            "フォルダでは有りません：{}．文献の PDF を置くフォルダを，リポジトリの根（sfk/ の 1 つ上）からの"
+            "相対で書いてください".format(data["refs"]),
+        )
+    if not _is_under(refs, root):
+        _stop(
+            "refs",
+            "`refs`",
+            "文献の PDF のフォルダ（{}）が，リポジトリの根の外を指しています．リポジトリの中のフォルダ"
+            "（例：refs）にしてください".format(data["refs"]),
+        )
+    if _is_under(refs, tool) or _is_under(tool, refs):
+        _stop(
+            "refs",
+            "`refs`",
+            "文献の PDF のフォルダ（{}）が，道具のフォルダ sfk/ と重なっています（同じか，その中か，それを含む）．"
+            "sfk/ の外の，別のフォルダ（例：refs）にしてください".format(data["refs"]),
+        )
+    if _is_under(refs, modules) or _is_under(modules, refs):
+        _stop(
+            "refs",
+            "`refs`",
+            "文献の PDF のフォルダ（{}）が，モジュールの根（{}）と重なっています（同じか，その中か，それを含む）．"
+            "モジュールの根の外の，別のフォルダ（例：refs）にしてください".format(data["refs"], data["modules"]),
         )
 
     for table in LISTS:

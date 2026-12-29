@@ -81,7 +81,7 @@ REFERENCES_NONE = Reason(
     "references-none",
     "文献の節が「なし」か無いモジュールに，{}".format(" か ".join(NEEDS_REFERENCES)),
     "モジュール `{module}` の文献の節が「なし」か，節が無いので，{method} で突き合わせる文献が有りません．"
-    "文献の節に .bib の key を書いてから，打ち直してください",
+    "文献の節に，.bib の key か，文献の PDF の名前（拡張子を除く）を書いてから，打ち直してください",
 )
 # 全ての理由．1 つの組が複数に当たる時は，この順で，最初の 1 つを理由にする
 REASONS = (CHECK_ERRORS, NOT_APPLICABLE, DERIVATION_NONE, REFERENCES_NONE)
