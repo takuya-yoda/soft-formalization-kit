@@ -290,6 +290,18 @@ EXAMPLE = {
 }
 
 
+# 利用者の物のうち，道具が読む物（リポジトリの根からの相対）：モジュールの根，設定，文献の一覧．利用者の物は，
+# 道具の物と出力の他の全てで，これより広い（リポジトリに元から在る物，`sfk/` の中に利用者が足した物なども入る）
+MODULES_AND_SETTINGS = ("modules", "sfk.toml", "refs.bib")
+
+
+def modules_and_settings(repo):
+    """モジュールの根の下と，設定（`sfk.toml`）と，文献の一覧（`refs.bib`）の，経路 → ハッシュ．道具を打つ前後で比べる"""
+    found = repo.hashes("modules")
+    found.update({path: h for path, h in repo.hashes().items() if path in MODULES_AND_SETTINGS})
+    return found
+
+
 def with_example(case, example=None):
     """例題を持つ配布元（窓口のリポジトリを clone した物の代わり）"""
     source = distribution(case)

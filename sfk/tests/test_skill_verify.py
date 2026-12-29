@@ -12,7 +12,7 @@ import unittest
 
 from sample import module
 from support import GUIDES, Repo, distribution
-from test_documents import SKILL, commands_in
+from test_documents import SKILL, commands, options_of
 from verifying import write_report
 
 SECTION = "自動検証"
@@ -50,13 +50,12 @@ class 自動検証の節(unittest.TestCase):
 
     def test_人が確かめた検証を行にする節は_そのまま在る(self):
         # v1.0 の「検証の記録」の節．人が確かめた検証は，印を写して，手で行にする
-        self.assertEqual([name for name, _options in commands_in(self.sections["検証の記録"])], ["stamp", "check"])
+        self.assertEqual([form[0] for form in commands(self.sections["検証の記録"])], ["stamp", "check"])
 
     def test_verify_を打ち_別の文脈の後に_record_を打つ(self):
-        named = commands_in(self.section)
-        self.assertEqual([name for name, _options in named], ["verify", "record"])
-        self.assertEqual(dict(named)["verify"], ["--json"])
-        self.assertEqual(dict(named)["record"], ["--method"])
+        named = commands(self.section)
+        self.assertEqual([form[0] for form in named], ["verify", "record"])
+        self.assertEqual([options_of(form) for form in named], [["--json"], ["--method"]])
         # 確かめ方を選ぶ引数と，選べる符号
         self.assertRegex(self.section, r"`--method <[^>`]+>`")
         for name in ("verify", "record"):

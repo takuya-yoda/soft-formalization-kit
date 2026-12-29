@@ -1,14 +1,14 @@
 """文書の約束（自動検証の分）：`verify` `record` `config` の `--help`，書式の説明（`sfk/FORMAT.md`），
-窓口の README の節「自動検証」
+マニュアル（`sfk/MANUAL.md`）の節「自動検証」
 
-守る範囲：6（文書が，道具と食い違わない事．`verify` `record` `config` の `--help`，書式の説明，README），1（保つ接点．出力 `verify/<モジュール>/<方法>/`，`verification/` に置く名前，終了コード），3（自動検証が書く範囲．文書が言う通りに，合格の時は 2 つだけを書き，不合格の時は何も書かない事）
+守る範囲：6（文書が，道具と食い違わない事．`verify` `record` `config` の `--help`，書式の説明，マニュアル），1（保つ接点．出力 `verify/<モジュール>/<方法>/`，`verification/` に置く名前，終了コード），3（自動検証が書く範囲．文書が言う通りに，合格の時は 2 つだけを書き，不合格の時は何も書かない事）
 
 文書が言う事と，道具が実際にする事が，食い違わない事を確かめる．文書が書いた打ち方と例を，書かれた通りに
 一時のリポジトリで打ち，文書が言う経路・名前・語を，道具の出力と比べる．自動検証は，`verify` を打ち，
 出力が言う経路に検証レポートを手で書いてから，`record` を打つ（人工知能は呼ばない）．
 見るのは CLI の外側（終了コード，標準出力，JSON，置かれたファイル）と，配る文書の文字だけである
 
-README は，例題と同じく，窓口にだけ在る．例題が無い所では，README のテストは飛ばす
+マニュアルは，導入で置かれる．マニュアルが例に挙げる例題のモジュールを打つテストだけ，例題が無い所では飛ばす
 """
 import re
 import shlex
@@ -18,7 +18,7 @@ from sample import module, results
 from support import Repo, distribution
 from test_documents import FORMAT, example_modules, fenced
 from test_example import HOME, NEEDS_EXAMPLE, example
-from test_readme import readme, sections
+from test_manual import manual, sections, subsections
 from verifying import DATE, changed, pair_of, passed, prepare, record, under_modules, write_report
 
 # 方法の符号 → 検証の行に書く方法の語（既定）．仕様の表の通り
@@ -442,23 +442,9 @@ class 書式の説明の_自動検証の分(unittest.TestCase):
         self.assertIn("前提には数えず", material)
 
 
-# README の節「自動検証」と，その小見出し（見出し 3）．この順で在る
+# マニュアルの節「自動検証」と，その小見出し（見出し 3）．この順で在る
 SECTION = "自動検証"
 CHECKED, UNCHECKED, ASKING, RESULTS, APPROVALS = "何を確かめるか", "何を確かめないか", "頼み方", "結果の受け取り方", "承認の問い"
-
-
-def subsections(body):
-    """節の本文を，見出し 3 の名前 → 中身 に分ける．書かれた順．囲まれたコードの中の行は見出しにしない"""
-    found, name, fence = {}, None, False
-    for line in body.splitlines(True):
-        if line.lstrip().startswith("```"):
-            fence = not fence
-        if not fence and line.startswith("### "):
-            name = line[4:].strip()
-            found[name] = ""
-        elif name is not None:
-            found[name] += line
-    return found
 
 
 def bold_items(text):
@@ -466,10 +452,9 @@ def bold_items(text):
     return re.findall(r"(?m)^- \*\*([^*]+)\*\*", text)
 
 
-@NEEDS_EXAMPLE
-class README_の自動検証の節(unittest.TestCase):
+class マニュアルの自動検証の節(unittest.TestCase):
     def setUp(self):
-        self.text = readme()
+        self.text = manual()
         self.body = sections(self.text).get(SECTION, "")
         self.parts = subsections(self.body)
 
@@ -495,6 +480,7 @@ class README_の自動検証の節(unittest.TestCase):
             lines = [line for line in unchecked.splitlines() if all(word in line for word in words)]
             self.assertTrue(lines, words)
 
+    @NEEDS_EXAMPLE
     def test_頼む文の例のモジュールは_例題に在り_自動検証を用意できる(self):
         (asked,) = fenced(self.parts[ASKING], "text")
         self.assertIn("自動検証して", asked)
@@ -505,6 +491,7 @@ class README_の自動検証の節(unittest.TestCase):
         self.assertEqual(run.code, 0, run)
         self.assertEqual([pair["prepared"] for pair in run.json["pairs"]], [True] * len(named_modules), run)
 
+    @NEEDS_EXAMPLE
     def test_確かめ方の表の語と_選ばない時の既定は_道具の通り(self):
         part = self.parts[ASKING]
         rows = table(part, "確かめ方")
@@ -600,14 +587,13 @@ class README_の自動検証の節(unittest.TestCase):
         self.assertRegex(part, r"道具は，この設定を足さず，変えない")
 
     def test_節の中に_端末で打つ命令の塊は無い(self):
-        # 自動検証は，人工知能に頼んで行う．README の命令を上から打つテストは，この節を通らない
+        # 自動検証は，人工知能に頼んで行う．マニュアルの命令を上から打つテストは，この節を通らない
         self.assertEqual(fenced(self.body, "sh"), [])
 
 
-@NEEDS_EXAMPLE
-class README_の他の節の_自動検証で変わる所(unittest.TestCase):
+class マニュアルの他の節の_自動検証で変わる所(unittest.TestCase):
     def setUp(self):
-        self.text = readme()
+        self.text = manual()
         self.body = sections(self.text)
 
     def test_道具がモジュールに書く所を_自動検証の_2_つだけと言う(self):
@@ -675,7 +661,7 @@ class README_の他の節の_自動検証で変わる所(unittest.TestCase):
         self.assertTrue(repo.path(rules).is_file())
 
     def test_避ける語を使っていない(self):
-        texts = {"README.md": self.text, "FORMAT.md": Repo(self).read(FORMAT)}
+        texts = {"MANUAL.md": self.text, "FORMAT.md": Repo(self).read(FORMAT)}
         for name, text in texts.items():
             for word in ("レベル", "報告書", "信頼度", "種別"):
                 with self.subTest(document=name, word=word):

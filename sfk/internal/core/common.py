@@ -11,7 +11,7 @@
 from pathlib import Path
 
 # 道具の版
-VERSION = "1.1.2"
+VERSION = "1.1.3"
 
 # 内部の置き場（`sfk/internal/`），道具の置き場（その 1 つ上の `sfk/`），リポジトリの根（更に 1 つ上）．
 # 打った場所ではなく，このファイルの置き場（`sfk/internal/core/`）から求める

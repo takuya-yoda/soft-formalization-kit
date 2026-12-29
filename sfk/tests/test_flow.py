@@ -15,7 +15,7 @@ from sample import module
 from support import Repo, distribution
 from test_cli import summaries
 from test_layout import FILES
-from test_readme import sections
+from test_manual import sections
 from verifying import prepare
 
 FLOW = "sfk/FLOW.md"

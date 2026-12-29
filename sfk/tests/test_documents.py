@@ -15,6 +15,8 @@ from test_page_render import NEEDS_NODE, maths, render
 TEMPLATE = "sfk/TEMPLATE.md"
 FORMAT = "sfk/FORMAT.md"
 SKILL = "sfk/SKILL.md"
+# マニュアル．スキルの本文が，道具についての質問を受けた時に読む物として指す
+MANUAL = "sfk/MANUAL.md"
 
 
 def from_template(repo, name, root="modules"):
@@ -181,15 +183,55 @@ class 書式の説明が言う頁の描画(unittest.TestCase):
         self.assertEqual(render("![図](図 1.png)\n"), "<p>![図](図 1.png)</p>\n")
 
 
-def commands_in(text):
-    """文書に書かれた道具の打ち方を，[（サブコマンド，[オプション…]）] にする
+def commands(text):
+    """文書に書かれた道具の打ち方の一覧．書かれた順．1 つが，（サブコマンド，引数…）の組
 
-    `python3 sfk check` も，配布元の道具を打つ `python3 <置き場>/sfk update .` も拾う
+    `python3 sfk check` も，配布元の道具を打つ `python3 /tmp/甲/sfk update .` も，置き場の中に空白が在る
+    `python3 <clone 先>/sfk install .` も拾う．引数は，空白で区切った語で，シェルの記号（`>` `&&` など）の
+    手前までを取る．`python3 sfk --help` と，サブコマンドを `<…>` や「…」で書いた物は，拾わない
+
+    スキルの本文，マニュアル，窓口の README のテストは，全て，これで読む
     """
     found = []
-    for name, rest in re.findall(r"python3 (?:[^\s`]*/)?sfk ([a-z]+)([^`\n|]*)", text):
-        found.append((name, re.findall(r"--[a-z][a-z-]*", rest)))
+    for name, rest in re.findall(r"python3 (?:(?:<[^<>`\n]+>|[^\s`<>])*/)?sfk ([a-z]+)([^`\n|]*)", text):
+        words = []
+        for word in rest.split():
+            if word in (">", ">>", "&&", ";"):
+                break
+            words.append(word)
+        found.append((name,) + tuple(words))
     return found
+
+
+def options_of(form):
+    """打ち方（`commands` の 1 つ）の引数の中の，オプションの名前（`--…`）の一覧．書かれた順"""
+    return re.findall(r"--[a-z][a-z-]*", " ".join(form[1:]))
+
+
+def assert_accepted(case, repo, forms):
+    """打ち方（`commands` の物）の 1 つ 1 つを，`repo` の道具が受ける：サブコマンドの `--help` が通り，オプションの全てが，
+    その説明の，オプションの行に在る（短い形を持つ `-h, --help` の行も，オプションの行）．同じ打ち方は，1 度だけ見る"""
+    for form in sorted(set(forms)):
+        with case.subTest(form=form):
+            usage = repo.run(form[0], "--help")
+            case.assertEqual(usage.code, 0, usage)
+            for option in options_of(form):
+                case.assertRegex(usage.stdout, r"(?m)^  (?:-\w, )?{}\b".format(re.escape(option)))
+
+
+class 打ち方を読む支え(unittest.TestCase):
+    """文書のテスト（スキルの本文，マニュアル，窓口の README）が頼る読み方 `commands` が，食い違いを見逃さない事"""
+
+    def test_打ち方は_置き場に空白が在る形も拾い_サブコマンドと引数に分かれる(self):
+        text = "`python3 <clone 先>/sfk install --example .` と `python3 /tmp/x/sfk update .` と `python3 sfk check`"
+        self.assertEqual(commands(text), [("install", "--example", "."), ("update", "."), ("check",)])
+
+    def test_打ち方は_サブコマンドと引数に分かれ_シェルの記号の手前で切れる(self):
+        text = "`python3 sfk check` と `python3 <置き場>/sfk update . --keep <経路>`\n```sh\npython3 sfk config > 甲.toml && mv 甲.toml 乙.toml\n```\n"
+        self.assertEqual(commands(text), [("check",), ("update", ".", "--keep", "<経路>"), ("config",)])
+
+    def test_サブコマンドを書いていない打ち方は_拾わない(self):
+        self.assertEqual(commands("`python3 sfk --help` `python3 sfk <サブコマンド> --help` `python3 sfk …`"), [])
 
 
 class スキルの本文(unittest.TestCase):
@@ -198,23 +240,18 @@ class スキルの本文(unittest.TestCase):
         self.body = self.repo.read(SKILL)
 
     def test_頼まれる場面ごとの打ち方を言う(self):
-        named = {name for name, _options in commands_in(self.body)}
+        named = {form[0] for form in commands(self.body)}
         self.assertEqual(named, {"check", "graph", "verify", "record", "stamp", "config", "update", "uninstall"})
         # モジュールを書く・直す時に読む物と，サブコマンドの詳しい使い方の在り処
         for word in (FORMAT, TEMPLATE, "python3 sfk --help", "python3 sfk <サブコマンド> --help", "--json"):
             self.assertIn(word, self.body)
 
     def test_書いてあるサブコマンドとオプションは_道具が受ける物(self):
-        for name, options in commands_in(self.body):
-            with self.subTest(command=name, options=options):
-                usage = self.repo.run(name, "--help")
-                self.assertEqual(usage.code, 0, usage)
-                for option in options:
-                    self.assertRegex(usage.stdout, r"(?m)^  {}\b".format(re.escape(option)))
+        assert_accepted(self, self.repo, commands(self.body))
 
-    def test_引く文書は_書式の説明と雛形だけ(self):
+    def test_引く文書は_書式の説明と雛形とマニュアルだけ(self):
         documents = set(re.findall(r"[^\s`（(]+\.md\b", self.body))
-        self.assertEqual(documents, {FORMAT, TEMPLATE})
+        self.assertEqual(documents, {FORMAT, TEMPLATE, MANUAL})
 
     def test_配布元の_URL_を_1_か所だけに持つ(self):
         urls = re.findall(r"https?://[^\s`）)]+", self.body)
@@ -222,7 +259,7 @@ class スキルの本文(unittest.TestCase):
         self.assertRegex(urls[0], r"^https://github\.com/[^/]+/soft-formalization-kit$")
 
     def test_削除は_試行を先に打つ(self):
-        steps = [options for name, options in commands_in(self.body) if name == "uninstall"]
+        steps = [options_of(form) for form in commands(self.body) if form[0] == "uninstall"]
         self.assertEqual(steps[0], [], "最初に書く uninstall は，何も消さない試行")
         self.assertIn(["--apply"], steps)
 

@@ -1,27 +1,26 @@
 """文書の約束（モジュールを書く人が，自動検証で躓く所を先に避ける為の分）：書式の説明（`sfk/FORMAT.md`）と，
-窓口の README の節「自動検証」
+マニュアル（`sfk/MANUAL.md`）の節「自動検証」
 
-守る範囲：6（文書が，道具と食い違わない事．書式の説明と README が言う，図の貼り方，量の符号と値の範囲，検証者の名，読めなかった文献の扱い）と，3（合否の規則．読めなかった文献を書いた節で，合否が分かれる事）
+守る範囲：6（文書が，道具と食い違わない事．書式の説明とマニュアルが言う，図の貼り方，量の符号と値の範囲，検証者の名，読めなかった文献の扱い）と，3（合否の規則．読めなかった文献を書いた節で，合否が分かれる事）
 
 書式の説明が言う，図の貼り方，量の符号と値の範囲の書き方，検証者の名の形，検証レポートの節の表の
-読めなかった文献の置き場と，README が言う，隠れた仮定に数える物，読めなかった文献の扱いが，道具が実際にする事と
+読めなかった文献の置き場と，マニュアルが言う，隠れた仮定に数える物，読めなかった文献の扱いが，道具が実際にする事と
 食い違わない事を確かめる．文書が言う通りにモジュールを
 書いて `verify` を打ち，書かれた検証の資料を見る．検証レポートを手で書いて `record` を打つ（人工知能は呼ばない）．
 見るのは CLI の外側（終了コード，標準出力の JSON，書かれたファイル）と，配る文書の文字だけである
 
-README は，例題と同じく，窓口にだけ在る．例題が無い所では，README のテストは飛ばす
+マニュアルは，導入で置かれる．ここのテストは，例題が無い所でも走る
 """
 import re
 import unittest
 
 from sample import module, results
 from support import Repo
-from test_docs_verify import APPROVALS, CHECKED, SECTION, sections_of, subsections, table
+from test_docs_verify import APPROVALS, CHECKED, SECTION, sections_of, table
 from test_documents import FORMAT
-from test_example import NEEDS_EXAMPLE
+from test_manual import manual, sections, subsections
 from test_material import DEFINITIONS, group_saying, image_lines, material
 from test_procedure_rules import examples, quoted, said, unread
-from test_readme import readme, sections
 from verifying import prepare
 
 # 書式の説明の節
@@ -109,10 +108,9 @@ class 検証レポートの節の表(書式の説明):
         self.assertIn("読めなかった文献（留保に書く時を除く）", told["確かめられなかった事"])
 
 
-@NEEDS_EXAMPLE
-class README_の自動検証の節(unittest.TestCase):
+class マニュアルの自動検証の節(unittest.TestCase):
     def setUp(self):
-        self.body = sections(readme())[SECTION]
+        self.body = sections(manual())[SECTION]
         self.parts = subsections(self.body)
 
     def test_隠れた仮定に数える物に_量の符号と値の範囲を挙げる(self):
@@ -133,10 +131,9 @@ class README_の自動検証の節(unittest.TestCase):
         unread(self, "unverified")
 
 
-@NEEDS_EXAMPLE
-class README_の更新の節(unittest.TestCase):
+class マニュアルの更新の節(unittest.TestCase):
     def test_v1_1_0_から更新した時に_モジュールは書き直さなくてよく_自動検証の合否は前と違い得ると言う(self):
-        body = sections(readme())["更新と削除"]
+        body = sections(manual())["更新と削除"]
         self.assertIn("\nv1.1.0 から更新した時\n", body)
         # 見出しの行から，次の空行で区切られた箇条書きの終わりまで
         part = body.split("\nv1.1.0 から更新した時\n", 1)[1].lstrip("\n").split("\n\n", 1)[0]
@@ -147,8 +144,8 @@ class README_の更新の節(unittest.TestCase):
         self.assertIn("合否が，前と違う事が在る", differs)
         for word in ("量の符号と値の範囲", "隠れた仮定", "読めなかった文献", "「何を確かめるか」", "「承認の問い」"):
             self.assertIn(word, differs)
-        # 引いている 2 つの節は，README の「自動検証」の節に在る
-        parts = subsections(sections(readme())[SECTION])
+        # 引いている 2 つの節は，マニュアルの「自動検証」の節に在る
+        parts = subsections(sections(manual())[SECTION])
         self.assertIn(CHECKED, parts)
         self.assertIn(APPROVALS, parts)
         # v1.0 から更新した時の説明は，残っている

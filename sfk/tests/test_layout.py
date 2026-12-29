@@ -20,8 +20,8 @@ import unittest
 from sample import module
 from support import Repo, build_manifest, distribution, run_cli
 
-# `sfk/` の 1 段目に在る物：入口，スキルの本文，書式の説明，雛形，手順の文書，流れの文章，目録，git から外す指定
-FILES = {"__main__.py", "SKILL.md", "FORMAT.md", "TEMPLATE.md", "VERIFYING.md", "FLOW.md", "manifest.json", ".gitignore"}
+# `sfk/` の 1 段目に在る物：入口，スキルの本文，マニュアル，書式の説明，雛形，手順の文書，流れの文章，目録，git から外す指定
+FILES = {"__main__.py", "SKILL.md", "MANUAL.md", "FORMAT.md", "TEMPLATE.md", "VERIFYING.md", "FLOW.md", "manifest.json", ".gitignore"}
 # 内部と，同梱のテスト
 FOLDERS = {"internal", "tests"}
 # 出力を作った後に加わる，既定の出力先

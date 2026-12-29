@@ -1,398 +1,364 @@
-"""窓口の README と LICENSE：道具の 1 つ上に在る `README.md` と `LICENSE`
+"""窓口の README：道具の 1 つ上に在る `README.md`．初めての利用者が，上から読み，依頼文を順に貼る文書
 
-守る範囲：6（文書が，道具と食い違わない事．README と LICENSE），5（導入・更新・削除が，利用者の物を変えない事．README の命令を上から打つ通し），1（保つ接点．テストを打つ行，案内ファイル 2 つの経路，`refs.bib`）
+守る範囲：6（文書が，道具と食い違わない事．README の依頼文の中の命令，名指す経路，リンクの先と，README とマニュアルの依頼文）
 
-README に書いた命令が，書いた通りに通る事を確かめる．README の ```sh の塊を，節ごとに，
-書かれた順に，一時フォルダの中でそのまま打つ（下の `Walk`）．見るのは，終了コードと，
-書かれたファイルと，道具の `--json` だけである
+README は，窓口にだけ在り，導入では置かれない．利用者は，README の依頼文（人工知能に貼る文）を，Claude Code か
+Codex に貼って，導入，依存図，自動検証，設定の変更，更新，削除，修理を頼む．README に無い事は，聞き方の
+依頼文で人工知能に聞き，人工知能は，マニュアル（`sfk/MANUAL.md`）を読んで答える．その為，README は，
+マニュアルも，開発者向けの文章も，読む事を求めない
 
-README と LICENSE は，例題と同じく，窓口にだけ在る．例題が無い所（道具を導入しただけの
-リポジトリなど）では，ここのテストは全て飛ばす
+確かめるのは，次の事である．節の名前と順は，縛らない（人が決める）
 
-README を書く時の決まり（このテストが頼る物）
+- 依頼文の中の導入と移動の命令を，書いた通りに打つと，書いた通りに済む．依頼文の外に書いた道具の命令を，道具が受ける
+- 名指す経路が，例題と共に導入した一時のリポジトリに在る（道具が書く物は，道具を打った後に在る）
+- リンクの先（`LICENSE`，構想，Issues）が在る
+- マニュアルが，README と同じ依頼文を載せている（人工知能は，利用者が貼った文と同じ文を，マニュアルで引ける）．
+  依頼文の文だけで決まる事（依頼文の中の命令を道具が受ける，導入の依頼文が配布元の URL を言い，取った物を
+  消させる，修理の依頼文が固定した手順の命令を書く，設定だけを編集させる，聞き方の形など）は，マニュアルの
+  テスト（`test_manual.py`）が，同じ文で見るので，ここでは，同じ文である事だけを見る．ここで見るのは，
+  README にだけ在る事（依頼文の外の文，命令を打った結果）である
 
-- 読む人が端末で打つ命令は，```sh の塊に書く．塊は，上から順に打てば通る形にする
-- 打って試せない命令（ブラウザを開く命令など）と，出力の例は，```sh の塊に書かない
-  （文中のコードか，```text の塊に書く）
-- 配布元の URL は，スキルの本文（`sfk/SKILL.md`）の物と同じにする．一時の置き場は
-  `/tmp/` の下に書く．テストは，この 2 つを一時フォルダの中の物に読み替えて打つ
-- 絶対の経路は，`/tmp/` の下の物の他に書かない（書くと，テストは打たずに失敗する）
+人工知能は呼ばない．依頼文が言う命令を，テストが直に打つ．見るのは，配る文書の文字と，CLI の外側
+（終了コード，標準出力の JSON，在るファイルとフォルダ）だけである
+
+README を読む支えは，ここに在る：全文 `readme()`，導入の後のフォルダの図 `tree()`，文中の経路 `named()`．
+依頼文の一覧 `requests()` と，依頼文を種類で選ぶ支え，移動の依頼文を読む支えは，マニュアルのテスト
+（`test_manual.py`）の物を，道具の打ち方の一覧 `commands()` と，打ち方を道具が受ける事を見る `assert_accepted()` は，
+`test_documents.py` の物を使う
+
+README は，窓口にだけ在るので，例題が無い所（道具を導入しただけのリポジトリなど）では，README を見るテストを全て飛ばす
+
+README を書く時の決まり（このテストが頼る物．依頼文の書き方の決まりは，`test_manual.py` に在る）
+
+- 道具の中の文書は，`sfk/` からの経路で書く（`sfk/SKILL.md` など）．導入先には，同じ名前の `SKILL.md` が，
+  案内ファイルにも在る．ファイルの名前だけで書くのは，導入の後のフォルダの図の中だけである
 """
-import hashlib
-import os
 import re
-import shlex
 import shutil
-import subprocess
-import sys
-import tempfile
 import unittest
-from pathlib import Path
 
-from support import GUIDES, Repo, build_manifest, distribution, set_version
-from test_documents import SKILL, commands_in, fenced
+from sample import text_of
+from support import GUIDES, Repo, run_cli
+from test_concept import CONCEPT
+from test_documents import MANUAL, assert_accepted, commands, fenced
 from test_example import HOME, NEEDS_EXAMPLE
-
-README = HOME / "README.md"
-LICENSE = HOME / "LICENSE"
-
-# README の節（見出し 2）．この順で在る
-SECTIONS = [
-    "これは何か",
-    "行動から辿る",
-    "要る物",
-    "導入",
-    "例題の依存図を見る",
-    "自分のモジュールを書く",
-    "自動検証",
-    "設定で変える",
-    "更新と削除",
-    "道具を直す",
-    "feedback",
-    "ライセンス",
-]
-
-# 新しい版に見立てた配布元の版
-NEWER = "99.0.0"
-
-NEEDS_SHELL = unittest.skipUnless(
-    os.name == "posix" and shutil.which("sh") and shutil.which("git"), "sh か git が無い"
+from test_install import with_example
+from test_manual import (
+    install_requests, manual, move_request, moves, one, quoted, repair_request, requests, source_url, write_moved_settings,
 )
+from test_repair import INSTALL
+from verifying import passed, prepare, record, write_report
+
+# README（窓口の根に在る．導入では置かれない）
+README = "README.md"
+# 窓口にだけ在り，README がリンクで指す物
+LICENSE = "LICENSE"
+WINDOW_ONLY = (LICENSE, CONCEPT)
+
+# README が名指してよい，道具の中の文書
+DOCUMENTS = ("sfk/SKILL.md", "sfk/FORMAT.md", "sfk/TEMPLATE.md", "sfk/VERIFYING.md", "sfk/FLOW.md")
+
+# 配布元の例題に見立てた物（根からの相対の経路 → 中身）：自動検証を頼めるモジュール 1 つ，文献の一覧，それを指す設定
+MODULE = "甲"
+EXAMPLE = {
+    "modules/甲/甲.md": text_of(MODULE, derivation="- 段 1"),
+    "refs.bib": "@book{landau1976,\n  title = {Mechanics},\n}\n",
+    "sfk.toml": 'bib = "refs.bib"\n',
+}
+
+# 配布元（窓口のリポジトリを clone した物の代わり）に置く物：例題と，窓口にだけ在る物に見立てた物
+EXAMPLE_AND_WINDOW_ONLY = dict(EXAMPLE, **{path: "窓口にだけ在る物\n" for path in WINDOW_ONLY})
+
+# 導入の依頼文が言う，配布元の道具の打ち方（導入先の根で打つ）：例題あり．例題なしは，修理の手順と同じ `test_repair.INSTALL`
+EXAMPLE_FORM = ("install", "--example", ".")
 
 
 def readme():
-    """README の全文．無ければ，テストを失敗にする"""
-    if not README.is_file():
-        raise AssertionError("例題の在る所（窓口）に README.md が無い：{}".format(README))
-    return README.read_bytes().decode("utf-8")
+    """README の全文（試す道具の 1 つ上の物）．無ければ，テストを失敗にする"""
+    path = HOME / README
+    if not path.is_file():
+        raise AssertionError("例題の在る所（窓口）に，README が無い：{}".format(README))
+    return path.read_bytes().decode("utf-8")
 
 
-def sections(text):
-    """README の，見出し 2 の名前 → その節の本文．書かれた順．囲まれたコードの中の `## ` は見出しにしない"""
-    found = {}
-    name, fence = None, False
-    for line in text.splitlines(True):
-        if line.lstrip().startswith("```"):
-            fence = not fence
-        if not fence and line.startswith("## "):
-            name = line[3:].strip()
-            found[name] = ""
-        elif name is not None:
-            found[name] += line
+def placed(case):
+    """README の導入の依頼文の命令（例題あり）を，空の導入先の根で打って出来た，一時のリポジトリ
+
+    配布元には，窓口にだけ在る物（`LICENSE`，構想）に見立てた物も在る．置かれるのは，道具と案内ファイルと例題だけである
+    """
+    target = Repo(case, tool=False)
+    run = run_cli(with_example(case, EXAMPLE_AND_WINDOW_ONLY).tool, EXAMPLE_FORM + ("--json",), cwd=target.root)
+    case.assertEqual(run.code, 0, run)
+    case.assertEqual(run.json["example"], sorted(EXAMPLE), run)
+    return target
+
+
+def figure(text):
+    """README の，導入の後のフォルダの図（```text の塊のうち，枝の印を持つ，唯 1 つの物）"""
+    (block,) = [block for block in fenced(text, "text") if "├── " in block]
+    return block
+
+
+def tree(text):
+    """README の，導入の後のフォルダの図に挙げた経路の一覧（図の根からの相対．フォルダは `/` で終わる）"""
+    found, folder = [], ""
+    for line in figure(text).splitlines():
+        entry = re.match(r"([│ ]*)[├└]── (\S+)", line)
+        if not entry or entry.group(2) == "...":
+            continue
+        if not entry.group(1):
+            folder = entry.group(2) if entry.group(2).endswith("/") else ""
+            found.append(entry.group(2))
+        else:
+            found.append(folder + entry.group(2))
     return found
 
 
-def source_url():
-    """配布元の URL（スキルの本文に 1 つだけ在る）"""
-    urls = re.findall(r"https?://[^\s`）)]+", (HOME / SKILL).read_bytes().decode("utf-8"))
-    assert len(urls) == 1, urls
-    return urls[0]
-
-
-class Walk:
-    """README の命令を打つ場．全てが 1 つの一時フォルダの中に在り，テスト（`case`）が終わると消える
-
-    - `origin`：配布元．窓口の代わりの git のリポジトリ（道具，目録，案内ファイル，例題，README，LICENSE）
-    - `home`：読む人が居る所．ここで窓口を clone する
-    - `target`：道具を導入するリポジトリ（`home` の下の，空の git のリポジトリ）
-    - README の `/tmp/` は `tmp` に，配布元の URL は `origin` の `file://` の URL に読み替える
-    """
-
-    def __init__(self, case):
-        self.case = case
-        top = Path(tempfile.mkdtemp(prefix="sfk-test-")).resolve()
-        case.addCleanup(shutil.rmtree, str(top), True)
-        self.top = top
-        self.url = source_url()
-        self.tmp = top / "tmp"
-        self.home = top / "home"
-        self.origin = top / "origin" / self.url.rsplit("/", 1)[1]
-        for folder in (self.tmp, self.home, top / "bin", top / "user"):
-            folder.mkdir(parents=True)
-        # 命令の `python3` を，テストを走らせているのと同じ python3 にする
-        shim = top / "bin" / "python3"
-        shim.write_text('#!/bin/sh\nexec {} "$@"\n'.format(shlex.quote(sys.executable)), encoding="utf-8")
-        shim.chmod(0o755)
-        self.env = dict(os.environ)
-        self.env.update(
-            PATH=str(top / "bin") + os.pathsep + self.env.get("PATH", ""),
-            # 利用者の領域（家のフォルダ，git の設定，Python のキャッシュ）に触れないようにする
-            HOME=str(top / "user"),
-            XDG_CONFIG_HOME=str(top / "user" / "xdg"),
-            GIT_CONFIG_NOSYSTEM="1",
-            GIT_CONFIG_GLOBAL=os.devnull,
-            PYTHONDONTWRITEBYTECODE="1",
-        )
-        self._publish(distribution(case), "最初の版")
-        # 導入先は，`home` の下に置く（`Repo` の読み書きと `run` を使う為に，根だけを付け替える）
-        self.target = Repo(case, tool=False)
-        self.target.root = self.home / "my-notes"
-        self.target.tool = self.target.root / "sfk"
-        self.target.root.mkdir()
-        self._git(self.target.root, "init", "-q")
-
-    def _git(self, where, *args):
-        argv = ["git", "-C", str(where), "-c", "user.name=sfk-test", "-c", "user.email=sfk-test@example.com"]
-        done = subprocess.run(argv + list(args), env=self.env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-        if done.returncode != 0:
-            raise AssertionError("git {} が通らない\n{}".format(" ".join(args), done.stdout.decode("utf-8", "replace")))
-
-    def _publish(self, source, message):
-        """配布元 `source`（道具，目録，案内ファイル）に，窓口の他の物を足して，`origin` に commit する"""
-        shutil.copytree(str(HOME / "modules"), str(source.root / "modules"))
-        for file in sorted(HOME.iterdir()):
-            if file.is_file() and not file.name.startswith("."):
-                shutil.copy(str(file), str(source.root / file.name))
-        fresh = not self.origin.exists()
-        if fresh:
-            self.origin.mkdir(parents=True)
-            self._git(self.origin, "init", "-q")
-        for entry in self.origin.iterdir():
-            if entry.name != ".git":
-                shutil.rmtree(str(entry)) if entry.is_dir() else entry.unlink()
-        for entry in source.root.iterdir():
-            if entry.is_dir():
-                shutil.copytree(str(entry), str(self.origin / entry.name))
-            else:
-                shutil.copy(str(entry), str(self.origin / entry.name))
-        self._git(self.origin, "add", "-A")
-        self._git(self.origin, "commit", "-q", "-m", message)
-
-    def publish_newer(self):
-        """配布元を，新しい版に見立てた物にする"""
-        source = distribution(self.case)
-        set_version(source, NEWER)
-        build_manifest(source)
-        self._publish(source, "新しい版")
-
-    def script(self, block):
-        """README の塊を，この場で打てる形に読み替える．場の外を指す経路が在れば，打たずに失敗にする"""
-        text = block.replace(self.url, "file://" + str(self.origin))
-        text = re.sub(r"(?<![\w./~-])/tmp/", str(self.tmp) + "/", text)
-        for line in text.splitlines():
-            for word in shlex.split(line, comments=True):
-                inside = word.startswith(str(self.top)) or word.startswith("file://" + str(self.top))
-                if (word.startswith("/") or "://" in word) and not inside:
-                    raise AssertionError("README の命令が，一時フォルダの外を指している：{}".format(line))
-                if ".." in Path(word).parts:
-                    raise AssertionError("README の命令が，上のフォルダを指している：{}".format(line))
-        return text
-
-    def run(self, block, cwd):
-        """塊を `cwd` で打つ．途中の命令が 0 の他の終了コードで終われば，テストを失敗にする．標準出力を返す"""
-        done = subprocess.run(
-            ["sh", "-e", "-c", self.script(block)],
-            cwd=str(cwd), env=self.env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=300,
-        )
-        out, err = done.stdout.decode("utf-8", "replace"), done.stderr.decode("utf-8", "replace")
-        if done.returncode != 0:
-            raise AssertionError(
-                "README の命令が通らない（終了コード {}）\n{}\n--- 標準出力\n{}\n--- 標準エラー\n{}".format(
-                    done.returncode, block, out, err
-                )
-            )
-        return out
-
-    def run_section(self, body, cwd):
-        """節の中の ```sh の塊を，書かれた順に打つ．塊ごとの標準出力の一覧を返す"""
-        return [self.run(block, cwd) for block in fenced(body, "sh")]
-
-    def example(self):
-        """配布元の例題（モジュールの根の中，文献のファイル，設定）の，根からの相対の経路 → 中身の SHA-256"""
-        files = [file for file in (self.origin / "modules").rglob("*") if file.is_file()]
-        files += [self.origin / "refs.bib", self.origin / "sfk.toml"]
-        return {file.relative_to(self.origin).as_posix(): hashlib.sha256(file.read_bytes()).hexdigest() for file in files}
-
-    def leftovers(self):
-        """一時の置き場に残っている物"""
-        return sorted(entry.name for entry in self.tmp.iterdir())
+def named(text):
+    """文中のコードに書いた経路の集まり．命令（空白を含む物），URL，設定の項目の名前，オプションは除く"""
+    found = set()
+    for word in quoted(text):
+        if re.search(r"\s", word) or word.startswith(("http", "-", "[", "<")):
+            continue
+        if "/" in word or re.search(r"\.(md|toml|bib|html)$", word):
+            found.add(word)
+    return found
 
 
 @NEEDS_EXAMPLE
-@NEEDS_SHELL
-class 書いてある命令(unittest.TestCase):
-    def test_上から順に打つと_導入から削除までが通り_モジュールと設定は変わらない(self):
-        body = sections(readme())
-        walk = Walk(self)
-        target = walk.target
+class 依頼文の命令(unittest.TestCase):
+    def setUp(self):
+        self.text = readme()
+        self.requests = requests(self.text)
 
-        # 要る物：版を確かめる命令
-        self.assertTrue(walk.run_section(body["要る物"], target.root))
+    def test_依頼文の外に書いた道具の命令は_道具が受ける物(self):
+        # 依頼文の中の命令は，マニュアルのテストが，同じ文で見る（`test_manual.依頼文`）
+        outside = self.text
+        for request in self.requests:
+            self.assertIn(request, self.text)
+            outside = outside.replace(request, "")
+        found = commands(outside)
+        self.assertTrue({form[0] for form in found} <= {"install", "config", "check"}, found)
+        assert_accepted(self, Repo(self), found)
 
-        # 導入：リポジトリに，道具と案内ファイルと例題だけが置かれ，一時の置き場は残らない．既に在る物は変わらない
-        mine = {".claude/settings.json": "{}\n", "README.md": "利用者の物\n"}
-        for path, content in mine.items():
-            target.write(path, content)
-        before = {path: digest for path, digest in target.hashes().items() if not path.startswith(".git/")}
-        self.assertTrue(walk.run_section(body["導入"], target.root))
-        placed = {path: digest for path, digest in target.hashes().items() if not path.startswith(".git/")}
-        self.assertEqual({path: placed[path] for path in before}, before)
-        self.assertIn("sfk/manifest.json", placed)
-        example = walk.example()
-        outside = {path: digest for path, digest in placed.items() if not path.startswith("sfk/") and path not in before}
-        expected = dict(example)
-        expected.update({guide: placed[guide] for guide in GUIDES})
-        self.assertEqual(outside, expected)
-        self.assertEqual(walk.leftovers(), [])
-        # 導入の節が挙げる「置かれる物」は，実際に置かれた物（根の直下の名前と，案内ファイル）と同じ
-        tops = {path.split("/")[0] + ("/" if "/" in path else "") for path in example} | {"sfk/"} | set(GUIDES)
-        listed = set(re.findall(r"(?m)^\| `([^`]+)` \|", body["導入"].split("### 置かれる物")[1].split("###")[0]))
-        self.assertEqual(listed, tops)
+    def test_導入の依頼文の命令は_書いた通りに打つと_例題ありと例題なしで置く(self):
+        forms = {form for request in self.requests for form in commands(request) if form[0] == "install"}
+        self.assertEqual(forms, {EXAMPLE_FORM, INSTALL})
+        # 例題あり：道具と案内ファイルと例題が置かれる（`placed` が，その形で打って，置かれた例題を確かめる）
+        with_examples = placed(self)
+        # 例題なし：道具と案内ファイルだけが置かれる
+        plain = Repo(self, tool=False)
+        run = run_cli(with_example(self, EXAMPLE).tool, INSTALL + ("--json",), cwd=plain.root)
+        self.assertEqual(run.code, 0, run)
+        self.assertEqual(run.json["example"], [], run)
+        for target in (with_examples, plain):
+            for path in ("sfk/SKILL.md",) + tuple(GUIDES):
+                self.assertTrue(target.path(path).is_file(), path)
+        self.assertEqual(sorted(set(with_examples.files()) - set(plain.files())), sorted(EXAMPLE))
 
-        # 例題の依存図を見る：導入したリポジトリで，例題の依存図が出来る
-        outputs = walk.run_section(body["例題の依存図を見る"], target.root)
-        self.assertTrue(outputs)
-        self.assertIn("sfk/out/graph.html", target.files("sfk/out"))
-        # README が写している件数の行は，実際に出る行と同じ
-        counts = [line for line in "".join(outputs).splitlines() if line.startswith("モジュール ")]
-        self.assertTrue(counts, outputs)
-        self.assertIn(counts[-1], body["例題の依存図を見る"])
-        examples = target.run("check", "--json").json["counts"]["modules"]
-
-        # 自分のモジュールを書く：雛形から作ったモジュールが，例題の隣で読まれ，誤りが無く，依存図が出来る
-        self.assertTrue(walk.run_section(body["自分のモジュールを書く"], target.root))
-        check = target.run("check", "--json")
-        self.assertEqual(check.code, 0, check)
-        self.assertEqual((check.json["counts"]["modules"], check.json["counts"]["errors"]), (examples + 1, 0), check)
-        self.assertIn("sfk/out/graph.html", target.files("sfk/out"))
-        modules = target.hashes("modules")
-        # 例題のモジュールは，そのまま残っている
-        self.assertEqual({path: modules[path] for path in example if path in modules}, {path: digest for path, digest in example.items() if path.startswith("modules/")})
-
-        # 設定で変える：表示を写した sfk.toml が出来て，読める
-        self.assertTrue(walk.run_section(body["設定で変える"], target.root))
-        config = target.run("config", "--json")
-        self.assertEqual(config.code, 0, config)
-        self.assertIs(config.json["exists"], True, config)
-        self.assertEqual(target.hashes("modules"), modules)
-        settings = target.hashes()["sfk.toml"]
-
-        # 更新と削除：新しい版になり，消した後に残るのは，モジュールと設定だけ
-        walk.publish_newer()
-        blocks = fenced(body["更新と削除"], "sh")
-        self.assertEqual(len(blocks), 2, "更新の塊と，削除の塊")
-        walk.run(blocks[0], target.root)
-        version = target.run("--version")
-        self.assertEqual((version.code, version.stdout), (0, NEWER + "\n"), version)
-        self.assertEqual(walk.leftovers(), [])
-        self.assertEqual((target.hashes("modules"), target.hashes()["sfk.toml"]), (modules, settings))
-        walk.run(blocks[1], target.root)
-        left = {path: digest for path, digest in target.hashes().items() if not path.startswith(".git/")}
-        expected = dict(modules, **before)
-        expected["sfk.toml"] = settings
-        expected["refs.bib"] = example["refs.bib"]
-        self.assertEqual(left, expected)
-
-    def test_設定を写す命令は_既に在る設定を失わない(self):
-        body = sections(readme())
-        walk = Walk(self)
-        walk.run_section(body["導入"], walk.target.root)
-        walk.target.write("sfk.toml", 'title = "私の依存図"\n')
-        walk.run_section(body["設定で変える"], walk.target.root)
-        config = walk.target.run("config", "--json")
-        self.assertEqual(config.code, 0, config)
-        self.assertEqual(config.json["config"]["title"], "私の依存図", config)
-
-    def test_文献のファイルを移す手順は_書いた通りに通る(self):
-        body = sections(readme())
-        walk = Walk(self)
-        target = walk.target
-        walk.run_section(body["導入"], target.root)
-        # 手順が挙げる設定の行と，動かす先
-        (block,) = [block.strip() for block in fenced(body["設定で変える"], "toml")]
-        found = re.fullmatch(r'bib = "([^"]+)"', block)
-        self.assertTrue(found, block)
-        moved = found.group(1)
-        self.assertIn("`refs.bib` を，`{}` に動かす".format(moved), body["設定で変える"])
-        # 動かしただけでは，設定の誤りで止まる
-        target.path(moved).parent.mkdir(parents=True)
-        target.path("refs.bib").rename(target.path(moved))
+    def test_移動の依頼文の通りに移して設定を直すと_検査が誤り無く通る(self):
+        request = move_request(self, self.requests)
+        # 移す物と移す先の組
+        pairs = moves(request)
+        self.assertEqual([old.rstrip("/") for old, _new in pairs], ["modules", "refs.bib"])
+        self.assertIn("`python3 sfk check`", request)
+        target = placed(self)
+        before = target.run("check", "--json")
+        self.assertEqual(before.code, 0, before)
+        mine = {path[len("modules/"):]: digest for path, digest in target.hashes("modules").items()}
+        for old, new in pairs:
+            self.assertFalse(target.path(new).exists(), new)
+            target.path(new).parent.mkdir(parents=True, exist_ok=True)
+            shutil.move(str(target.path(old)), str(target.path(new)))
+        # 移しただけでは，設定の誤りで止まる
         self.assertEqual(target.run("check", "--json").code, 2)
-        # 設定の行を直すと，例題が，前と同じく誤りなしで通る
-        settings = target.read("sfk.toml")
-        self.assertEqual(settings.count('bib = "refs.bib"'), 1, settings)
-        target.write("sfk.toml", settings.replace('bib = "refs.bib"', block))
-        check = target.run("check", "--json")
-        self.assertEqual(check.code, 0, check)
-        self.assertEqual((check.json["counts"]["errors"], check.json["counts"]["warnings"]), (0, 0), check)
+        # 依頼文が名指す設定の項目（移す物と同じ順）に，移す先を書く
+        places = write_moved_settings(self, target, request)
+        after = target.run("check", "--json")
+        self.assertEqual(after.code, 0, after)
+        self.assertEqual(after.json["counts"], before.json["counts"], after)
+        self.assertEqual(after.json["counts"]["errors"], 0, after)
+        # モジュールの中身は，移した先で同じ
+        root = places["modules"] + "/"
+        self.assertEqual({path[len(root):]: digest for path, digest in target.hashes(places["modules"]).items()}, mine)
 
-    def test_テストの打ち方は_このテストの在るフォルダを指す(self):
-        blocks = fenced(sections(readme())["道具を直す"], "sh")
-        lines = [line.strip() for block in blocks for line in block.splitlines() if line.strip()]
-        self.assertEqual(len(lines), 1, "道具を直す節の命令は，テストの 1 行だけ（このテストは，その行を打たない）")
-        words = shlex.split(lines[0])
-        self.assertEqual(words[:4], ["python3", "-m", "unittest", "discover"])
-        self.assertEqual(words[4], "-s")
-        self.assertEqual((HOME / words[5]).resolve(), Path(__file__).resolve().parent)
-        self.assertEqual(words[6:], [])
+    def test_初めの導入の依頼文の後に_Codex_にサンドボックスの外で打ってよいかと尋ねられた時も_承認して良いと言う(self):
+        # 導入の依頼文は，サンドボックスに止められた命令を，外で打ち直させる（`test_manual.依頼文`）．外で打ち直す時に，
+        # Codex は「サンドボックスの外で打ってよいか」を尋ねる事が在る．上から読む利用者が，初めに貼る導入の依頼文の所で，
+        # 承認して良いと分かる（尋ねられる命令を並べた文の，続きに書く）
+        first = install_requests(self.requests)[0]
+        after = self.text.split(first, 1)[1].split("\n#", 1)[0]
+        asked = [line for line in after.splitlines() if "尋ねられ" in line]
+        self.assertEqual(len(asked), 2, after)
+        self.assertIn("`rm -rf <一時フォルダ>`", asked[0])
+        for word in ("Codex に", "「サンドボックスの外で打ってよいか」", "尋ねられた時も", "承認して良い"):
+            with self.subTest(word=word):
+                self.assertIn(word, asked[1])
+
+    def test_修理の依頼文に_消える物の注意書きを添える(self):
+        # 注意書きは，依頼文の外の文である（マニュアルと同じ文である事は，確かめていない）ので，README の物を見る
+        after = self.text.split(repair_request(self, self.requests), 1)[1]
+        note = after.split("```", 1)[1].split("\n#", 1)[0]
+        (line,) = [line for line in note.splitlines() if line.startswith("注意")]
+        for word in ("`sfk/` の中", "直した物", "足した物", "不合格の検証レポート", "消える", "写"):
+            with self.subTest(word=word):
+                self.assertIn(word, line)
+
+    def test_修理の依頼文の後に_尋ねられる事と_承認して良い事を言う(self):
+        # 尋ねられる訳は，マニュアルの「修理」が言う（`test_manual.修理の節`）．README は，利用者に，承認して良い事を，短く言う：
+        # Claude が，依頼文の 2 の `rm -rf` で尋ねる事と，Codex に，サンドボックスの外で打ってよいかと尋ねられた時の事
+        request = repair_request(self, self.requests)
+        self.assertIn("\n2. `rm -rf .claude/", request)
+        after = self.text.split(request, 1)[1].split("\n#", 1)[0]
+        asked = [line for line in after.splitlines() if "尋ね" in line]
+        self.assertEqual(len(asked), 2, after)
+        for line, words in (
+            (asked[0], ("Claude は", "依頼文の 2 の `rm -rf`", "`.claude/` の下を消す", "打ってよいかを尋ねる", "承認して良い")),
+            (asked[1], ("Codex に", "「サンドボックスの外で打ってよいか」", "尋ねられた時も", "承認して良い")),
+        ):
+            for word in words:
+                with self.subTest(word=word):
+                    self.assertIn(word, line)
 
 
 @NEEDS_EXAMPLE
-class 書いてある事(unittest.TestCase):
+class 名指す経路(unittest.TestCase):
     def setUp(self):
         self.text = readme()
 
-    def test_節が_決まった順で在る(self):
-        self.assertEqual(list(sections(self.text)), SECTIONS)
-
-    def test_書いてあるサブコマンドとオプションは_道具が受ける物(self):
-        repo = Repo(self)
-        found = commands_in(self.text)
-        self.assertEqual(
-            {name for name, _options in found},
-            {"check", "graph", "stamp", "verify", "record", "config", "install", "update", "uninstall"},
-        )
-        for name, options in found:
-            with self.subTest(command=name, options=options):
-                usage = repo.run(name, "--help")
-                self.assertEqual(usage.code, 0, usage)
-                for option in options:
-                    self.assertRegex(usage.stdout, r"(?m)^  (?:-\w, )?{}\b".format(re.escape(option)))
-
-    def test_引いている道具の中の物は_在る(self):
-        # 文中のコードに書いた `sfk/…` の経路．出力（`sfk/out/`）は，道具を打つまで無い
-        paths = set(re.findall(r"`(sfk/[^`\s<>…]*)`", self.text))
-        paths = {path for path in paths if not path.startswith("sfk/out/")}
-        self.assertTrue({"sfk/", "sfk/FORMAT.md", "sfk/TEMPLATE.md", "sfk/SKILL.md"} <= paths, paths)
+    def test_フォルダの図の物と_文中の経路は_例題と共に導入したリポジトリか_窓口に在る(self):
+        target = placed(self)
+        # 導入の後のフォルダの図に挙げた物
+        listed = tree(self.text)
+        self.assertTrue({"sfk/", "modules/", "sfk.toml", "refs.bib", ".claude/", ".agents/"} <= set(listed), listed)
+        for path in listed:
+            with self.subTest(figure=path):
+                self.assertTrue(target.path(path).exists())
+                self.assertEqual(target.path(path).is_dir(), path.endswith("/"))
+        # 窓口にだけ在る物（README がリンクで指す `LICENSE` と構想）は，配布元に在っても，導入先に置かれない
+        for path in WINDOW_ONLY:
+            with self.subTest(window=path):
+                self.assertFalse(target.path(path).exists())
+        # 文中のコードに書いた経路
+        moved = {new for _old, new in moves(move_request(self, requests(self.text)))}
+        paths = named(self.text)
+        self.assertTrue({"sfk/", "modules/", "sfk.toml", "refs.bib", "sfk/out/graph.html"} <= paths, paths)
+        # 依存図は，道具を打った後に在る
+        graph = target.run("graph", "--json")
+        self.assertEqual(graph.code, 0, graph)
         for path in sorted(paths):
             with self.subTest(path=path):
-                self.assertTrue((HOME / path).exists())
+                if "<" in path:
+                    # 利用者が読み替える所を持つ経路は，下のテストが見る
+                    self.assertEqual(path, "modules/<モジュール名>/verification/")
+                elif path in WINDOW_ONLY:
+                    self.assertTrue((HOME / path).is_file())
+                    self.assertFalse(target.path(path).exists())
+                elif any(new.startswith(path) for new in moved):
+                    # 移動の依頼文の，移す先（の例）．導入の直後には無い
+                    self.assertFalse(target.path(path).exists())
+                elif path == "sfk/out/verify/":
+                    # 自動検証の作業の置き場．下のテストが見る
+                    out = target.path(graph.json["out"]).relative_to(target.root).as_posix()
+                    self.assertTrue(path.startswith(out + "/"), out)
+                else:
+                    self.assertTrue(target.path(path).exists())
+                    self.assertEqual(target.path(path).is_dir(), path.endswith("/"))
 
-    def test_他人のリポジトリで道具を打つ事の意味を_道具を直す節で言う(self):
-        # 道具はリポジトリの持ち主が直せる，という説明の続きに置く（導入の節には置かない）
-        sentence = "他人のリポジトリで道具を打つ事は，その中のコードを実行する事である"
-        self.assertEqual(self.text.count(sentence), 1)
-        self.assertIn(sentence, sections(self.text)["道具を直す"])
+    def test_検証レポートの置き場は_不合格と合格で_書いた通り(self):
+        places = [path for path in named(self.text) if "verif" in path]
+        self.assertEqual(sorted(places), ["modules/<モジュール名>/verification/", "sfk/out/verify/"])
+        target = placed(self)
+        # 不合格：検証レポートは，作業の置き場に残り，モジュールのフォルダの下には書かれない
+        pair = prepare(self, target, MODULE)
+        write_report(target, pair, undefined="- 記号 $x$ の定義が無い")
+        failed = record(target, MODULE)
+        self.assertEqual(failed.code, 1, failed)
+        self.assertTrue(pair["report"].startswith("sfk/out/verify/"), pair)
+        self.assertTrue(target.path(pair["report"]).is_file())
+        self.assertFalse(target.path("modules/{}/verification".format(MODULE)).exists())
+        # 合格：検証レポートは，モジュールのフォルダの下の `verification/` に置かれる
+        report = passed(self, target, MODULE).json["report"]
+        self.assertTrue(report.startswith("modules/<モジュール名>/verification/".replace("<モジュール名>", MODULE)), report)
+        self.assertTrue(target.path(report).is_file())
 
-    def test_URL_は配布元の物だけで_feedback_の節が_Issues_を引く(self):
+    def test_自動検証の依頼文が名指すモジュールは_窓口の例題に在る(self):
+        request = one(self, requests(self.text), "を自動検証してください")
+        name = request.split(" ", 1)[0]
+        self.assertTrue((HOME / "modules" / name / (name + ".md")).is_file(), name)
+
+
+@NEEDS_EXAMPLE
+class リンクと_引く文書(unittest.TestCase):
+    def setUp(self):
+        self.text = readme()
+
+    def test_相対のリンクは_LICENSE_と構想で_先が窓口に在る(self):
+        links = [link for link in re.findall(r"\]\(([^)\s]+)\)", self.text) if "://" not in link]
+        self.assertEqual(sorted(set(links)), sorted(WINDOW_ONLY))
+        for link in WINDOW_ONLY:
+            with self.subTest(link=link):
+                self.assertTrue((HOME / link).is_file())
+        self.assertIn("MIT License", self.text)
+        self.assertTrue((HOME / LICENSE).read_bytes().decode("utf-8").startswith("MIT License\n"))
+
+    def test_URL_は配布元の物だけで_Issues_をリンクで引く(self):
         url = source_url()
         for found in re.findall(r"https?://[^\s`）)]+", self.text):
             with self.subTest(url=found):
                 self.assertIn(found, (url, url + "/issues"))
-        self.assertIn("({}/issues)".format(url), sections(self.text)["feedback"])
+        self.assertIn("]({}/issues)".format(url), self.text)
 
-    def test_導入先に置かれる物として挙げる案内ファイルは_道具が置く_2_つ(self):
-        placed = set(re.findall(r"`(\.[a-z]+/skills/[^`\s]+)`", sections(self.text)["導入"]))
-        self.assertEqual(placed, set(GUIDES))
-
-    def test_ライセンスは_MIT_で_同梱の物のライセンスの置き場を全て挙げる(self):
-        self.assertTrue(LICENSE.is_file(), "LICENSE が無い")
-        licence = LICENSE.read_bytes().decode("utf-8")
-        self.assertTrue(licence.startswith("MIT License\n"))
-        self.assertIn("\nCopyright (c) 2026 Takuya Yoda\n", licence)
-        body = sections(self.text)["ライセンス"]
-        self.assertIn("MIT", body)
-        self.assertIn("`LICENSE`", body)
-        bundled = sorted(entry.name for entry in (HOME / "sfk" / "internal" / "vendor").iterdir() if entry.is_dir())
-        self.assertTrue(bundled)
-        for name in bundled:
-            with self.subTest(bundled=name):
-                self.assertIn("`sfk/internal/vendor/{}/LICENSE`".format(name), body)
-
-    def test_開発の文書と_個人の経路に触れない(self):
-        for word in ("docs/", "CLAUDE.md", "GLOSSARY.md", "/Users/", "/home/"):
+    def test_マニュアルも_開発者向けの文章も_名指さない(self):
+        for word in ("マニュアル", "MANUAL", "CLAUDE.md", "GLOSSARY.md", "sfk/tests", "/Users/", "/home/"):
             with self.subTest(word=word):
                 self.assertNotIn(word, self.text)
+        self.assertNotIn(MANUAL, self.text)
+        # `docs/` の下で指すのは，構想だけ
+        self.assertEqual(set(re.findall(r"docs/[\w./-]+", self.text)), {CONCEPT})
+
+    def test_名指す文書は_道具の中の_5_つと_構想に限り_道具の中の文書は_sfk_からの経路で書く(self):
+        # フォルダの図の中だけは，ファイルの名前だけで書く（図の物が在る事は，`名指す経路` が見る）
+        outside = self.text.replace(figure(self.text), "")
+        documents = set(re.findall(r"[\w./-]+\.md\b", outside))
+        # 名指してよい物に限る（5 つの全てを名指す事は，求めない）．`sfk/` を付けない名前（`SKILL.md` など）は，名指してよい物に無い
+        allowed = set(DOCUMENTS) | {CONCEPT}
+        self.assertTrue(documents <= allowed, documents - allowed)
+        # スキルの本文と，書き方と雛形の依頼文が読ませる 2 つは，名指す
+        self.assertTrue(set(DOCUMENTS[:3]) <= documents, documents)
+
+    def test_自動検証の合格が_意味しない事を言う(self):
+        # 合格の説明の段落（空行で区切った 1 つ）が，合格は，前提が正しい事も，証明された事も，意味しないと言う
+        (said,) = [block for block in re.split(r"\n[ \t]*\n", self.text) if "意味しない" in block]
+        sentences = said.replace("\n", "").split("．")
+        for word in ("前提が正しい事", "証明された事"):
+            with self.subTest(word=word):
+                denied = [sentence for sentence in sentences if word in sentence and "意味しない" in sentence]
+                self.assertEqual(len(denied), 1, said)
+                self.assertIn("合格", denied[0])
+
+
+@NEEDS_EXAMPLE
+class README_とマニュアルの依頼文(unittest.TestCase):
+    """人工知能は，利用者が README から貼った文と同じ文を，マニュアルで引ける"""
+
+    def test_マニュアルは_README_の依頼文の全てを_同じ文で載せ_他の依頼文を持たない(self):
+        mine, theirs = requests(readme()), requests(manual())
+        self.assertTrue(mine)
+        for request in mine:
+            with self.subTest(request=request):
+                self.assertIn(request, theirs, "マニュアルに無い依頼文")
+        for request in theirs:
+            with self.subTest(request=request):
+                self.assertIn(request, mine, "README に無い依頼文")
+
+
+class 読む支え(unittest.TestCase):
+    """上のテストが頼る読み方が，食い違いを見逃さない事"""
+
+    def test_図の経路は_フォルダの下の物を_そのフォルダからの経路にする(self):
+        text = "```text\n根/\n├── 甲/      # 説明\n│   ├── 乙.md\n│   └── ...\n├── 丙.bib\n└── 丁.toml\n```\n"
+        self.assertEqual(tree(text), ["甲/", "甲/乙.md", "丙.bib", "丁.toml"])
 
 
 if __name__ == "__main__":

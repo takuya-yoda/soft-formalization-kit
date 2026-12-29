@@ -20,7 +20,10 @@ from pathlib import Path
 
 from sample import module
 from support import GUIDES, VERSION, Repo, distribution, run_cli
+from test_documents import MANUAL
+from test_install import modules_and_settings
 from test_layout import BROKEN, PARTS as FOLDERS
+from test_manual import sections, subsections
 
 MANIFEST = "sfk/manifest.json"
 
@@ -49,9 +52,6 @@ OLD_ONLY = (
 # v1.1.1 と今の版で，経路が同じ物．文書は，中身も同じ（配布元から写す）．他は，中身が違う
 DOCUMENTS = ("sfk/SKILL.md", "sfk/FORMAT.md", "sfk/TEMPLATE.md", "sfk/VERIFYING.md")
 SAME_PATH = ("sfk/__main__.py", "sfk/.gitignore", "sfk/tests/support.py", "sfk/tests/test_cli.py")
-
-# 利用者の物
-MINE = ("modules", "sfk.toml", "refs.bib")
 
 
 def sha(content):
@@ -85,13 +85,6 @@ def v1_1_1(case, source):
     return target
 
 
-def mine(repo):
-    """利用者の物（モジュールの根の下，`sfk.toml`，`refs.bib`）の，経路 → ハッシュ"""
-    found = repo.hashes("modules")
-    found.update({path: h for path, h in repo.hashes().items() if path in MINE})
-    return found
-
-
 def folders(repo, under=""):
     """リポジトリの中の全てのフォルダ（根からの相対）"""
     found = []
@@ -111,7 +104,7 @@ class Case(unittest.TestCase):
     def assert_same_as_source(self, but=()):
         """導入先の道具の物が，配布元と同じ（古い経路に，`but` の他は，何も残っていない）"""
         after = self.target.hashes()
-        own = mine(self.target)
+        own = modules_and_settings(self.target)
         rest = {path: h for path, h in after.items() if path not in own and path not in but}
         self.assertEqual(rest, self.source.hashes())
         if not but:
@@ -137,13 +130,13 @@ class Case(unittest.TestCase):
 class v1_1_1_からの更新(Case):
 
     def test_更新が通り_モジュールと設定と文献の一覧は変わらない(self):
-        before = mine(self.target)
+        before = modules_and_settings(self.target)
         self.assertEqual(sorted(before), ["modules/甲/図.png", "modules/甲/甲.md", "refs.bib", "sfk.toml"])
         run = self.update("--json")
         self.assertEqual(run.code, 0, run)
         self.assertEqual((run.json["from"], run.json["to"]), ("1.1.1", VERSION), run)
         self.assert_done_fields(run)
-        self.assertEqual(mine(self.target), before)
+        self.assertEqual(modules_and_settings(self.target), before)
         # 古い経路の道具の物は消え，空になったフォルダも消える．導入先の道具の物は，配布元と同じになる
         self.assert_same_as_source()
         for path in OLD_ONLY:
@@ -154,7 +147,7 @@ class v1_1_1_からの更新(Case):
         self.assertEqual((version.code, version.stdout), (0, VERSION + "\n"), version)
         checked = self.target.run("check", "--json")
         self.assertEqual((checked.code, checked.json["counts"]["errors"]), (0, 0), checked)
-        self.assertEqual(mine(self.target), before)
+        self.assertEqual(modules_and_settings(self.target), before)
 
     def test_古い経路に_Python_のキャッシュも_空のフォルダも残らない(self):
         # v1.1.1 の道具を打った時に，Python が書いたキャッシュ（古い経路の部品の物と，経路が変わらない物の物）
@@ -167,11 +160,11 @@ class v1_1_1_からの更新(Case):
         ]
         for path in caches:
             self.target.write(path, b"\x00")
-        before = mine(self.target)
+        before = modules_and_settings(self.target)
         run = self.update("--json")
         self.assertEqual(run.code, 0, run)
         self.assert_same_as_source()
-        self.assertEqual(mine(self.target), before)
+        self.assertEqual(modules_and_settings(self.target), before)
         # 消したキャッシュは，消した物の一覧に載る
         for path in caches:
             self.assertIn(path, run.json["removed"], run)
@@ -284,17 +277,17 @@ class 直されていた部品(Case):
         self.assertEqual(folders(self.target), folders_before)
 
     def test_overwrite_で_古い経路から消える(self):
-        before = mine(self.target)
+        before = modules_and_settings(self.target)
         run = self.update("--json", "--overwrite", self.PART)
         self.assertEqual(run.code, 0, run)
         self.assert_done_fields(run)
         self.assertIn(self.PART, run.json["removed"], run)
         self.assertEqual(run.json["kept"], [], run)
         self.assert_same_as_source()
-        self.assertEqual(mine(self.target), before)
+        self.assertEqual(modules_and_settings(self.target), before)
 
     def test_keep_で_古い経路に残り_目録から外れる(self):
-        before = mine(self.target)
+        before = modules_and_settings(self.target)
         run = self.update("--json", "--keep", self.PART)
         self.assertEqual(run.code, 0, run)
         self.assert_done_fields(run)
@@ -304,16 +297,28 @@ class 直されていた部品(Case):
         self.assertNotIn(self.PART, json.loads(self.target.read(MANIFEST))["files"])
         # 残した物の他は，配布元と同じ
         self.assert_same_as_source(but=(self.PART,))
-        self.assertEqual(mine(self.target), before)
+        self.assertEqual(modules_and_settings(self.target), before)
 
     def test_残した物が新しい版に無い経路の時は_読まれない事と_対応の在り処を言う(self):
         run = self.update("--keep", self.PART)
         self.assertEqual((run.code, run.stderr), (0, ""), run)
         note = run.stdout.split("残した物", 1)[1]
-        for word in (self.PART, "読まれません", "README の「更新」", "sfk/FLOW.md"):
+        for word in (self.PART, "読まれません", "{} の「更新」".format(MANUAL), "sfk/FLOW.md"):
             self.assertIn(word, note, run)
         # 個々のファイルの新しい経路は，言わない
         self.assertNotIn(self.NOW, note, run)
+        # 導入先に無い文書（窓口の README）は，名指さない
+        self.assertNotIn("README", note, run)
+        # 名指す 2 つの文書は，更新で導入先に置かれていて，マニュアルには「更新」の節が在る
+        for path in (MANUAL, "sfk/FLOW.md"):
+            self.assertIn(path, self.target.files("sfk"), run)
+        self.assertIn("更新", subsections(sections(self.target.read(MANUAL))["更新と削除"]))
+
+    def test_説明文が言う_対応の在り処は_表示が言う物と同じ(self):
+        usage = self.source.run("update", "--help")
+        self.assertEqual(usage.code, 0, usage)
+        self.assertIn("（{} の「更新」と，sfk/FLOW.md）".format(MANUAL), usage.stdout, usage)
+        self.assertNotIn("README", usage.stdout, usage)
 
     def test_残した物が新しい版にも在る経路の時は_読まれないとは言わない(self):
         target = v1_1_1(self, self.source)
@@ -322,7 +327,7 @@ class 直されていた部品(Case):
         self.assertEqual((run.code, run.stderr), (0, ""), run)
         kept = run.stdout.split("残した物", 1)[1]
         self.assertIn("sfk/FORMAT.md", kept, run)
-        for word in ("読まれません", "README の「更新」"):
+        for word in ("読まれません", "の「更新」"):
             self.assertNotIn(word, run.stdout, run)
         # 流れの文章は，新しい版が置く物として，置いた物の一覧には出る．残した物の後ろには，出ない
         self.assertNotIn("sfk/FLOW.md", kept, run)

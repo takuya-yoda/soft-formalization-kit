@@ -1,23 +1,22 @@
 """依存図の詳細表示の並びと区切り：`graph` が書いた頁で，詳細表示が組まれる順と，添付の前の区切り
 
-守る範囲：4（依存図と添付の頁の見た目と操作．詳細表示の並びと区切り）と，6（文書が，道具と食い違わない事．README の依存図の操作の説明と，書式の説明）
+守る範囲：4（依存図と添付の頁の見た目と操作．詳細表示の並びと区切り）と，6（文書が，道具と食い違わない事．マニュアルの依存図の操作の説明と，書式の説明）
 
 一時のリポジトリで `python3 sfk graph` を打って，書かれた頁の文字と，頁に埋め込まれた JSON だけを見る．
 詳細表示は，頁の雛形の中で組まれるので，頁の描画の境目（Node）からは届かない．ここでは，雛形が詳細表示を
 組む所の文字の並びを見る．見た目そのもの（余白，線の太さと色）は，ここでは試さない（人が頁を開いて見る）
 
-文書の約束も，ここで見る：README の依存図の操作の説明と，書式の説明の「節の順は自由」が，頁の並びと食い違わない．
-README は窓口にだけ在るので，例題が無い所では，README を見るテストは飛ばす
+文書の約束も，ここで見る：マニュアル（`sfk/MANUAL.md`）の依存図の操作の説明と，書式の説明の「節の順は自由」が，
+頁の並びと食い違わない．マニュアルは，導入で置かれるので，例題が無い所でも走る
 """
 import re
 import unittest
 
 from sample import module, results
 from test_documents import FORMAT
-from test_example import NEEDS_EXAMPLE
 from test_graph import embedded, page
+from test_manual import manual, sections
 from test_procedure_rules import said
-from test_readme import readme, sections
 from test_record_methods import with_bib
 
 # 詳細表示に出る節．この順に出る
@@ -104,15 +103,14 @@ class 添付の前の区切り(unittest.TestCase):
 
 
 def operations():
-    """README の「依存図の操作」の説明（見出し 3 の下，次の見出しまで）"""
-    body = sections(readme())["例題の依存図を見る"]
+    """マニュアルの「依存図の操作」の説明（見出し 3 の下，次の見出しまで）"""
+    body = sections(manual())["例題の依存図を見る"]
     if body.count("### 依存図の操作\n") != 1:
-        raise AssertionError("README に，依存図の操作の説明が 1 つだけ在るはず")
+        raise AssertionError("マニュアルに，依存図の操作の説明が 1 つだけ在るはず")
     return body.split("### 依存図の操作\n", 1)[1].split("\n### ", 1)[0]
 
 
-@NEEDS_EXAMPLE
-class README_の依存図の操作の説明(unittest.TestCase):
+class マニュアルの依存図の操作の説明(unittest.TestCase):
     def test_詳細表示に出る物を_頁と同じ並びで言う(self):
         html, data = built(self)
         shown = detail(html)
@@ -121,8 +119,8 @@ class README_の依存図の操作の説明(unittest.TestCase):
         on_page = sorted(SHOWN, key=lambda name: (shown.index(marks[name]), kinds.index(name) if name in kinds else 0))
         line = said(operations(), "箱をクリックすると")
         self.assertEqual([name for name in SHOWN if name not in line], [], line)
-        in_readme = sorted(SHOWN, key=line.index)
-        self.assertEqual(in_readme, on_page, line)
+        in_manual = sorted(SHOWN, key=line.index)
+        self.assertEqual(in_manual, on_page, line)
         self.assertEqual(on_page, SHOWN)
 
     def test_区切りの線の上下の意味を_1_文で言う(self):
@@ -134,7 +132,7 @@ class README_の依存図の操作の説明(unittest.TestCase):
         at = [sentence.index(word) for word in ("線の上", "検証の記録", "線の下", "検証の対象の外")]
         self.assertEqual(at, sorted(at), sentence)
         # 人の検証は，添付のスクリプトを使い得る．添付を見ないのは，自動検証である
-        self.assertNotIn("検証に使わない", readme())
+        self.assertNotIn("検証に使わない", manual())
 
 
 class 節の順(unittest.TestCase):
